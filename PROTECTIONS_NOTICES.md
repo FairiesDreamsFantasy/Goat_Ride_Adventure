@@ -15,7 +15,7 @@ All code, logic, folder structures, audio synthesis systems, mathematical gait f
 3. **Preservation of System Architecture:**
    - `src/System/Hardware_Virtualization/` (emulated components: `CPU`, `RAM`, `Video_Card`, `Sound_Card`, `GPU`)
    - `src/System/Index/` (`Index/index.tsx`, `Index/General/`, `Index/Engine/`, `Index/Engine/General/`, `Index/Game_Boot/`, `Index/Game_Boot/General/`)
-   - `src/System/Engine/` (cycle emulation, clock engines, Mathematics, Science/Graphical_Renderer, Science/Physics, and Input sub-engines)
+   - `src/System/Engine/` (cycle emulation, clock engines, Mathematics, Science/Graphical_Renderer, Science/Physics, Science/Acoustics, and Input sub-engines)
    - `src/System/Controllers/` (gamepad and keyboard layouts: `GamepadConfig.ts`, `DefaultLayout.ts`, `SecondaryLayout.ts`)
    - `src/System/UI/` (centralised UI layers: `Play_Area/` and `Goat_Selection/`)
    - `src/System/components/` (centralised components including `LandingPage`, `InterstitialAd`, `GameOver`, `ScreenReader`, `RiderSelectionScreen`, `GameEngine`)

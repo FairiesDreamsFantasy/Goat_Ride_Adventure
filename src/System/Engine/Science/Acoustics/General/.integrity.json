@@ -1,0 +1,6 @@
+{
+  "module": "System/Engine/Science/Acoustics/General",
+  "status": "PROTECTED",
+  "antiPruning": true,
+  "checksum": "science-acoustics-general-v1.0.0"
+}
