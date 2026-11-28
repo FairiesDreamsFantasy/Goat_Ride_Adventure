@@ -1,8 +1,14 @@
-import React, { useState } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
-import { ALL_RIDERS } from '../../Characters/Riders';
+import React, { useEffect, useState } from 'react';
 import { RiderCharacter } from '../Logic/types';
 import { User, ChevronRight, Scale, Info, Shirt, Crosshair } from 'lucide-react';
+import {
+  AIDomCoordinator,
+  RIDER_SELECTION_ADVISORY,
+  buildRiderAriaLabel,
+  getRiderCatalog,
+  getRiderDisplayTelemetry,
+  recommendInitialRiderIndex
+} from '../AI/In-Game';
 
 interface Props {
   onSelect: (rider: RiderCharacter) => void;
@@ -10,8 +16,14 @@ interface Props {
 }
 
 export default function RiderSelectionScreen({ onSelect, onBack }: Props) {
-  const [selectedIndex, setSelectedIndex] = useState(0);
-  const selectedRider = ALL_RIDERS[selectedIndex];
+  const ridersCatalog = getRiderCatalog();
+  const [selectedIndex, setSelectedIndex] = useState(() => recommendInitialRiderIndex());
+  const selectedRider = ridersCatalog[selectedIndex] || ridersCatalog[0];
+  const riderTelemetry = getRiderDisplayTelemetry(selectedRider);
+
+  useEffect(() => {
+    AIDomCoordinator.activateScreen('rider_selection');
+  }, []);
 
   return (
     <div className="min-h-screen bg-[#050505] text-white font-sans p-8 flex flex-col items-center overflow-y-auto">
@@ -32,32 +44,35 @@ export default function RiderSelectionScreen({ onSelect, onBack }: Props) {
               Choose Your Character
             </h2>
             <p className="text-zinc-400 leading-relaxed max-w-xl italic">
-              Each character is unique. However; we don't do stereotypes here because, its associated with "Babylon". We promise!
+              {RIDER_SELECTION_ADVISORY.subtitle}
             </p>
             <div className="bg-emerald-500/5 border border-emerald-500/20 rounded-2xl p-4 flex items-start gap-4">
               <div className="bg-emerald-500/20 p-2 rounded-lg text-emerald-400">
                 <Info size={20} />
               </div>
               <div className="space-y-1">
-                <h4 className="text-emerald-400 font-bold uppercase text-xs tracking-widest">Scientific Advisory: Giant Breed Compatibility</h4>
+                <h4 className="text-emerald-400 font-bold uppercase text-xs tracking-widest">
+                  {riderTelemetry.advisoryTitle}
+                </h4>
                 <p className="text-zinc-500 text-xs leading-relaxed italic">
-                  All goats in our care have been scientifically bred to "Giant Breed" proportions (reaching 5.5 - 8.5 feet in height). This craftsmanship ensures that riders of all heights, from dwarf to 6'2", can be accommodated with realistic anatomical precision and safe riding geometry.
+                  {riderTelemetry.advisoryDescription}
                 </p>
               </div>
             </div>
           </div>
 
           <div className="grid grid-cols-6 gap-3 pt-4">
-            {ALL_RIDERS.map((rider, index) => (
+            {ridersCatalog.map((rider, index) => (
               <button
                 key={rider.id}
                 onClick={() => setSelectedIndex(index)}
+                aria-selected={selectedIndex === index}
                 className={`relative aspect-square rounded-xl transition-all duration-300 overflow-hidden border-2 
                   ${selectedIndex === index 
                     ? 'border-pink-500 scale-110 z-10 shadow-[0_0_20px_rgba(236,72,153,0.3)]' 
                     : 'border-white/5 hover:border-white/20 grayscale opacity-40 hover:opacity-100 hover:grayscale-0'
                   }`}
-                aria-label={`Select ${rider.name}`}
+                aria-label={buildRiderAriaLabel(rider)}
               >
                 <div className="w-full h-full bg-zinc-900 flex items-center justify-center">
                   <User size={32} className={selectedIndex === index ? "text-pink-500" : "text-zinc-600"} />
@@ -126,7 +141,7 @@ export default function RiderSelectionScreen({ onSelect, onBack }: Props) {
                 <DetailItem 
                   icon={<Crosshair size={16} />} 
                   label="Capabilities" 
-                  value={`${selectedRider.hasPOV ? 'POV' : ''}${selectedRider.hasPOV && selectedRider.hasRiderView ? ' / ' : ''}${selectedRider.hasRiderView ? 'Rider View' : ''}`} 
+                  value={riderTelemetry.capabilitiesLabel} 
                   color="text-amber-400"
                 />
               </div>
@@ -138,7 +153,7 @@ export default function RiderSelectionScreen({ onSelect, onBack }: Props) {
                   color="text-zinc-400"
                 />
                 <DetailItem 
-                  icon={<div className="w-4 h-4 flex items-center justify-center text-[10px]" style={{ color: selectedRider.eyeColor.split(' ')[0] }}>👁️</div>} 
+                  icon={<div className="w-4 h-4 flex items-center justify-center text-[10px]" style={{ color: riderTelemetry.swatchEyeColor }}>👁️</div>} 
                   label="Eye Color" 
                   value={selectedRider.eyeColor} 
                   color="text-zinc-400"

@@ -1,0 +1,5 @@
+{
+  "module": "System/Building_Blocks/Stones",
+  "protected": true,
+  "antiPruningLevel": "10000%"
+}

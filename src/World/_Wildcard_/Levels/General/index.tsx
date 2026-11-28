@@ -14,6 +14,7 @@ import { PERU_PLACE_CONFIG } from '../../../../Places/Peru';
 import { CHILE_PLACE_CONFIG } from '../../../../Places/Chile';
 import { ARGENTINA_PLACE_CONFIG } from '../../../../Places/Argentina';
 import { getRandomTreat, GoatTreatSpec } from '../../../../System/Items/Treats';
+import { spawnObstacleWithAI } from '../../../../System/AI/In-Game/Category/Building_Blocks/Obstacles';
 
 export type EnvironmentType =
   | 'farm'
@@ -113,28 +114,27 @@ export interface SpawnedObstacleDef {
   xOffset: number;
   type: string;
   width: number;
+  height?: number;
 }
 
-export function generateObstacleAtDistance(levelNumber: number, distance: number): SpawnedObstacleDef {
-  const seed = hashSeed(Math.floor(distance), levelNumber, 8888);
-  const types = ['log', 'rock', 'bush', 'fence', 'crate'];
-  const typeIndex = Math.floor(pseudoRandomRange(seed, 0, types.length));
-  
-  const widthRoll = pseudoRandomRange(seed + 1, 0, 1);
-  let width = 1;
-  let xOffset = (Math.floor(pseudoRandomRange(seed + 2, 0, 8)) - 4) * 100;
-
-  if (widthRoll > 0.95) {
-    width = 8;
-    xOffset = -50; // Center across all 8 lanes
-  } else if (widthRoll > 0.85) {
-    width = 3;
-  }
+export function generateObstacleAtDistance(
+  levelNumber: number,
+  distance: number,
+  preferredLane?: number,
+  playerStyle?: 'aggressive' | 'steady' | 'cautious'
+): SpawnedObstacleDef {
+  const aiSpawn = spawnObstacleWithAI({
+    levelNumber,
+    distance,
+    preferredLane,
+    playerStyle
+  });
 
   return {
-    xOffset,
-    type: types[typeIndex],
-    width
+    xOffset: aiSpawn.xOffset,
+    type: aiSpawn.type,
+    width: aiSpawn.width,
+    height: aiSpawn.height
   };
 }
 

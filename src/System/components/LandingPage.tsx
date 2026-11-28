@@ -1,8 +1,14 @@
-import React, { useState } from 'react';
-import { motion } from 'motion/react';
+import React, { useEffect, useRef, useState } from 'react';
 import JSZip from 'jszip';
 import { saveAs } from 'file-saver';
-import { validateAICourtesy } from '../Logic/CourtesySafeguards';
+import {
+  AIDomCoordinator,
+  DEFAULT_SETTINGS_MODAL_COPY,
+  ModalSession,
+  createModalSession,
+  validateApiKeyForModal
+} from '../AI/In-Game';
+import { DomEngine, DomFocusCoordinator } from '../Dom';
 
 // Dynamic raw imports of the standalone portable build so it never goes out-of-sync
 // @ts-ignore
@@ -24,6 +30,42 @@ export default function LandingPage({ onStartGame }: LandingPageProps) {
   const [showSettings, setShowSettings] = useState(false);
   const [apiKey, setApiKey] = useState(() => localStorage.getItem('FDF_AI_API_KEY') || '');
   const [safeguardError, setSafeguardError] = useState<string | null>(null);
+  const modalSessionRef = useRef<ModalSession | null>(null);
+  const settingsModalRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    let cleanupModal: (() => void) | undefined;
+    const handleModalKeys = (ev: KeyboardEvent) => {
+      if (!showSettings) return;
+      if (ev.key === 'Escape') {
+        ev.preventDefault();
+        setShowSettings(false);
+        return;
+      }
+      DomFocusCoordinator.trapTabCycleWithin(settingsModalRef.current, ev);
+    };
+
+    if (showSettings) {
+      AIDomCoordinator.activateScreen('settings_modal');
+      modalSessionRef.current = createModalSession('settings', () => DomFocusCoordinator.captureCurrentFocus());
+      cleanupModal = DomEngine.enterModalContext('settings', settingsModalRef.current);
+      window.addEventListener('keydown', handleModalKeys);
+    } else {
+      AIDomCoordinator.activateScreen('landing');
+      modalSessionRef.current?.closeAndRestoreFocus(() => {
+        const history = DomFocusCoordinator.getFocusHistory();
+        const prevSnap = history[history.length - 1];
+        if (prevSnap?.elementId) {
+          DomFocusCoordinator.focusById(prevSnap.elementId, true);
+        }
+      });
+      modalSessionRef.current = null;
+    }
+    return () => {
+      window.removeEventListener('keydown', handleModalKeys);
+      cleanupModal?.();
+    };
+  }, [showSettings]);
 
   const handleDownload = async () => {
     try {
@@ -254,7 +296,13 @@ export default function LandingPage({ onStartGame }: LandingPageProps) {
 
     {showSettings && (
       <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-300">
-        <div className="bg-white w-full max-w-xl rounded-[40px] shadow-2xl p-10 relative overflow-hidden border border-[#14532d]/10">
+        <div
+          ref={settingsModalRef}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Settings"
+          className="bg-white w-full max-w-xl rounded-[40px] shadow-2xl p-10 relative overflow-hidden border border-[#14532d]/10"
+        >
           <button 
             className="absolute top-8 right-8 w-12 h-12 rounded-full bg-gray-100 flex items-center justify-center hover:bg-gray-200 transition-colors"
             onClick={() => setShowSettings(false)}
@@ -263,21 +311,25 @@ export default function LandingPage({ onStartGame }: LandingPageProps) {
             <span className="text-xl">✕</span>
           </button>
           
-          <h1 className="text-5xl font-serif font-black uppercase tracking-tighter text-[#14532d] mb-10 leading-[0.8]">Settings</h1>
+          <h1 className="text-5xl font-serif font-black uppercase tracking-tighter text-[#14532d] mb-10 leading-[0.8]">
+            {DEFAULT_SETTINGS_MODAL_COPY.title}
+          </h1>
           
           <div className="space-y-12">
             <section className="space-y-6">
               <h2 className="text-xs font-bold uppercase tracking-[0.3em] opacity-40 flex items-center gap-4">
                 <span className="w-8 h-px bg-[#14532d]/20" />
-                AI Settings
+                {DEFAULT_SETTINGS_MODAL_COPY.sectionHeading}
               </h2>
               
               <div className="space-y-4">
                 <div className="space-y-2">
-                  <label className="text-[10px] font-black uppercase tracking-widest opacity-60 ml-2">External API Key (Gemini/OpenAI/Claude)</label>
+                  <label className="text-[10px] font-black uppercase tracking-widest opacity-60 ml-2">
+                    {DEFAULT_SETTINGS_MODAL_COPY.keyLabel}
+                  </label>
                   <input 
                     type="password"
-                    placeholder="Paste your secret key here..."
+                    placeholder={DEFAULT_SETTINGS_MODAL_COPY.keyPlaceholder}
                     className="w-full p-5 bg-[#f0fdf4] border border-[#14532d]/10 rounded-2xl font-mono text-sm focus:outline-none focus:ring-4 focus:ring-[#14532d]/5 transition-all"
                     value={apiKey}
                     onChange={(e) => {
@@ -294,14 +346,12 @@ export default function LandingPage({ onStartGame }: LandingPageProps) {
                 )}
 
                 <div className="p-4 bg-zinc-50 border border-[#14532d]/10 rounded-xl space-y-2 text-[11px] text-zinc-600 leading-normal">
-                  <p className="font-bold uppercase tracking-wider text-[#14532d]">⚠️ Safe AI Usage Safeguards Agreement</p>
-                  <p>
-                    By activating external linguistic engines, you pledge to treat AI strictly as a tool, not a burden on RAM/CPU or society.
-                  </p>
+                  <p className="font-bold uppercase tracking-wider text-[#14532d]">{DEFAULT_SETTINGS_MODAL_COPY.safeguardTitle}</p>
+                  <p>{DEFAULT_SETTINGS_MODAL_COPY.safeguardIntro}</p>
                   <ul className="list-disc pl-4 space-y-0.5">
-                    <li>Strict zero-tolerance on sexualized or erotic topics, fetishism, and bestiality</li>
-                    <li>No self-harm, weapons, violence, terrorism, child spanking, drug cartels, tobacco, or greed promotion</li>
-                    <li>Lightweight locally-run algorithms ensuring safety and mental peace.</li>
+                    {DEFAULT_SETTINGS_MODAL_COPY.safeguardBullets.map(bullet => (
+                      <li key={bullet}>{bullet}</li>
+                    ))}
                   </ul>
                 </div>
                 
@@ -309,7 +359,7 @@ export default function LandingPage({ onStartGame }: LandingPageProps) {
                   <button 
                     className="flex-1 h-14 bg-[#14532d] text-white rounded-2xl font-black uppercase tracking-widest text-xs hover:bg-green-700 transition-all shadow-lg active:scale-[0.98]"
                     onClick={() => {
-                      const validation = validateAICourtesy(apiKey);
+                      const validation = validateApiKeyForModal(apiKey);
                       if (!validation.isValid) {
                         setSafeguardError(validation.errorReason || "Safeguard check failed.");
                         speak("Safety block triggered. Key contains restricted stems.");
@@ -339,7 +389,7 @@ export default function LandingPage({ onStartGame }: LandingPageProps) {
             
             <div className="p-6 bg-[#14532d]/5 rounded-3xl border border-[#14532d]/10">
               <p className="text-sm font-serif italic text-[#14532d]/70 leading-relaxed">
-                "This interface enables high-fidelity connectivity for cloud-based linguistics and heuristic systems, bridging the gap between local simulation and distributed intelligence."
+                {DEFAULT_SETTINGS_MODAL_COPY.footerQuote}
               </p>
             </div>
           </div>

@@ -1,32 +1,60 @@
 # LOGIC BACKUP & ARCHITECTURAL SPECIFICATION
 
 ## Overview
-Goat Ride Adventure is an advanced, scientifically-grounded 3D riding simulation and arcade game designed with forward-facing perspective projection, realistic goat gait physics, custom synthesized audio, master audio dynamics compression, and screen-reader accessibility.
+Goat Ride Adventure is an advanced, scientifically-grounded 3D riding simulation and arcade game designed with forward-facing POV and third-person Rider perspectives, realistic goat gait physics, custom synthesized audio routing through a master gain & dynamics compressor, and screen-reader accessibility.
 
 ## System Directory Architecture
-- `src/System/Engine/`: Core game loop, collision detection, physics calculation, and narrator hooks.
+- `src/System/Engine/`: Core game loop, collision detection, physics calculation, Science/Acoustics reverberation & binaural panner, and narrator hooks.
 - `src/System/AI/In-Game/Category/Pseudorandom_Functions/`:
   - `General/index.tsx`: Mulberry32 PRNG, Box-Muller Gaussian distribution, hash functions, and 1D smooth noise functions.
   - `Opponents/General/index.tsx`: Opponent AI trait profile generator, rubber-banding speed modifier, and reaction jitter.
-  - `Opponents/index.tsx`: Arcade decision engine for opponent lane shifts, speed adjustments, and hurdle jumping.
-- `src/Levels/`:
-  - `General/index.tsx`: Mathematical configuration engine supporting 400 distinct levels, environment themes, spawn intervals, and path curve multipliers.
-  - `Level_1/general/index.tsx`: Level 1 specific configuration module.
-  - `Level_N/general/index.tsx`: Level N general configuration resolver.
+  - `Opponents/index.tsx`: Arcade decision engine filtering in-lane/adjacent obstacles, lane shifts, speed adjustments, and hurdle jumping.
+- `src/System/AI/In-Game/`:
+  - `index.tsx`: Exports `resolvePlayerGoatModifiers(size)` centralizing goat speed multipliers (`small: 1.2`, `medium: 1.0`, `large: 0.8`, `largest: 0.5`, `giant: 0.4`) and calibrated jump impulses.
+  - `Category/Accessibility/Narrations/Places/index.tsx`: Houses all 25 biome procedural telemetry seeds (`BIOME_SEEDS`) driven by `PLACES_ARRAY` and acoustics data, plus `generateLevelWelcomeMessage()` and `generateEnvironmentNarration()`.
+  - `Category/Accessibility/Narrations/index.tsx`: Centralizes `generateOpponentScanSummary()`, `generatePointGainAnnouncement()`, `generatePositionNarration()`, `generateHudNarration()`, `generateGoatInfoNarration()`, and `generateRiderDescriptionNarration()`.
+  - `Category/Accessibility/index.tsx`: Exposes `accessibilityEngine` delegating all welcome, biome, position, HUD, goat, rider, and opponent scan narrations.
+  - `Category/Sound/BGM/`: Procedurally resolves BGM track profiles (`resolveBgmSynthesisProfile`) and ambient harmonic drone frequencies (`resolveAmbientDroneProfile`).
+  - `Category/Building_Blocks/Obstacles/`: Calibrated AI obstacle spawner (`spawnObstacleWithAI`) and physical collision/jump-clear/spatial-pan evaluator (`evaluateObstacleDetection`) backed by `OBSTACLE_SPECS` and `PhysicsCalculator`.
+  - `Category/Levels/`: Algorithmic level progression and difficulty scaling mathematics (`calculateLevelParameters`).
+  - `Category/Places/`: Geographical telemetry and biome environmental mapping (`resolvePlaceTelemetry`).
+  - `Category/Sound/SFX/`: Spatial audio panning and Doppler sound effect calculations (`calculateSfxSpatialTelemetry`).
+  - `Category/World/`: World environment topography and global physics scaling (`resolveWorldEnvironmentSpec`).
+  - `Category/Items/`: Collectible treat items and speed bonus mechanics (`getCatalogItemSpec`).
+  - `Category/Building_Blocks/Flooring/Accessibility/Radar/`: Audio radar scanning and surface flooring telemetry (`evaluateAudioRadarScan`).
+  - `Category/DOM/`: Houses `AIDomCoordinator` coordinating screen activation, Escape key precedence (`modal` -> `menu_bar` -> `exit_to_menu`), adaptive Play Area portrait viewport plans, and toolbar-to-stage focus arbitration.
+  - `Category/Keyboards_and_Controllers/`: Contains `Keyboard/Primary/` and `Keyboard/Secondary/` directly linked to `DefaultLayout` and `SecondaryLayout`, providing `evaluateContinuousControlInput`, `resolveDiscreteKeyboardCommand`, and `getControlHintsForLayout`.
+  - `Category/UI/`: Unified governance modules (`Interstitial_Ad/`, `Rider_Selection_Screen/`, `Goat_Selection_Screen/`, `Play_Area/`, `Menu_Bar/`, `Modal/`) replacing hardcoded component constants, visual-preference transition rules, HUD formatting, rider-goat compatibility checks, and modal/ad copy.
+- `src/System/Dom/`:
+  - `General/index.tsx`: Defines `DOM_ELEMENT_IDS`, `GAME_SCROLL_GUARD_KEYS`, `INTERACTIVE_FORM_TAG_NAMES`, `FOCUSABLE_ELEMENT_SELECTOR`, `getDomElementByIdSafe()`, `queryFocusableDescendants()`, and `getViewportMetrics()`.
+  - `Engine/General/index.tsx` & `Engine/index.tsx`: Full `DomEngine`, `DomFocusCoordinator`, `DomScrollLockController`, `syncDocumentScreenTitle()`, and `focusGameStageSafely()`.
+  - `index.tsx`: Centralizes `isEditableFormControl()`, `guardGameKeyScrolling()`, `restoreGameFocus()`, `releaseToolbarControlFocus()`, and `handoffPointerToGameStage()`.
+- `src/World/_Wildcard_/Levels/`:
+  - `General/index.tsx`: Mathematical configuration engine supporting 400 distinct levels, environment themes, spawn intervals, path curve multipliers, and AI-delegated obstacle generation.
   - `index.tsx`: Unified level configuration loader exporting `getLevelConfig(levelNumber: number)`.
 - `src/System/Sound/`:
-  - `Engine/`: Sound subsystem core with Master Dynamics Compressor to eliminate audio clipping spikes.
-  - `BGM/`: Background music synthesizers and ambience managers.
-  - `SFX/`: Multi-frequency audio synthesis, environmental acoustics, and obstacle panning.
-  - `TTS/` & `services_tts/`: Screen reader announcement engines and multi-dialect voice configurations.
+  - `Engine/`: Sound subsystem core with Master Dynamics Compressor and Master Volume Gain node.
+  - `BGM/Original_Procedural_Track/`: Dedicated folder restoring GitHub `main` pure procedural ambient track behavior (default — eliminates overlapping ascending arpeggio tones).
+  - `BGM/Biome_Scale_Synth_Track/`: Dedicated folder preserving the optional stepped biome scale synth track wired to `Category/Sound/BGM`.
+  - `BGM/BGMManager.ts`: Coordinates dedicated BGM track folders without hardcoded note tables.
+  - `SFX/SFXManager.ts`: Default master volume `0.95` (95%), multi-frequency vocal cord bleats, Sabine acoustics reverb, dual-thump gallop timing (`GallopAcoustics`), countdown ticks, and obstacle panning.
+  - `TTS/TTSService.ts`: Screen reader speech synthesis with generation guard, `onCancel` lifecycle hook, and safe cancellation.
 - `src/System/Visuals/`:
-  - `Engine/`: Graphical rendering engine core.
-  - `Renderer.ts`: Canvas 2D projection engine with pitch/yaw camera bobbing, path curvature, and lane offsets.
-- `src/Logic/`:
-  - `useGameEngine.ts`: Central game state machine and frame update loop integrated with PRNG opponent decisions and level configuration.
+  - `Renderer.ts`: Canvas projection engine with relative curved track alignment, POV vs Rider view rendering, all 18 goat visual palettes, `VisualPreferences` support (`2-D`, `3-D`, `2-D/3-D Mix`, `Simulated 3-D`, `Polygons`, `Pixelations` [Full Color default + `Dot Matrix`], `Full Color`, `Grayscale`, `Monochrome` phosphor profiles, `High Contrast`), 25 biome color palettes, and 3-second countdown overlay.
+- `src/System/Logic/`:
+  - `useGameEngine.ts`: Central game state machine, React StrictMode-safe level intro & 6.5s welcome watchdog, paced 3-second countdown, immediate arrow-key lane steering, AI obstacle detection & ambient harmonics, Standard & Secondary multi-tap key bindings, and `IndexedDBStore` persistence.
+
+## Controls & Menu Bar Architecture
+- **Menu Bar (`PlayAreaView.tsx` above `.HUD_Bar`):** Organized into three top-level menus + Exit:
+  - **Visuals Preferences:** Dimension/Style (`2-D`, `3-D`, `2-D/3-D Mix`, `Simulated 3-D`, `Polygons`, `Pixelations` [Full Color default + `Dot Matrix` toggle]) and Color (`Full Color`, dedicated `Grayscale`, `Monochrome` phosphor sub-options, `High Contrast`).
+  - **Toolbox:** Houses the `Sound` submenu (`Master Volume` slider defaulting to `95%`, `BGM Track` toggle, `Points Audio ON/OFF`) and `Keyboard Layout` toggle (`Standard`/`Secondary`).
+  - **View:** Houses the `POV` / `Rider View` switch.
+- **Standard Layout:** `a-a` Place Info, `a-a-a` Position Info, `3` HUD Info, `r` Goat Info, `Shift+R` Rider Description, `[` Decrease/Stop Cruise, `]` Increase Cruise, `s` Bleat, `o` Opponents, `v` View Toggle, `Shift+7` Pause/Resume, `Escape` Exit.
+- **Secondary Layout:** `u-u` Place Info, `u-u-u` Position Info, `j` Bleat (`s` brakes only), shared `r` / `Shift+R`, `[` / `]`, `3`, `o`, `v`, `Shift+7`, `Escape`.
 
 ## View Layouts & Scrollbar Support
-- **Landing Page (`src/components/LandingPage.tsx`):** Header, navigation, main game launch portal, and footer. Supports scroll bars (`overflow-y-auto`).
-- **Rider Selection (`src/components/RiderSelectionScreen.tsx`):** Character browser with giant goat compatibility details. Supports scroll bars (`overflow-y-auto`).
-- **Goat Selection (`src/Goat_Selection/GoatSelectionScreen.tsx`):** Goat breed selection matrix (16 breeds). Supports scroll bars (`overflow-y-auto`).
-- **Play Area (`src/Play_Area/PlayAreaView.tsx`):** Focused canvas play area with no scroll bars (`overflow-hidden`).
+- **Landing Page (`src/System/components/LandingPage.tsx`):** Supports scroll bars (`overflow-y-auto`).
+- **Rider Selection (`src/System/components/RiderSelectionScreen.tsx`):** 37 riders (36 unique named characters + Generic POV). Supports scroll bars (`overflow-y-auto`).
+- **Goat Selection (`src/System/UI/Goat_Selection/GoatSelectionScreen.tsx`):** 16 base + 2 unlockable goats. Supports scroll bars (`overflow-y-auto`).
+- **Interstitial Ad (`src/System/components/InterstitialAd.tsx`):** Quiet for screen readers (zero TTS / zero `aria-live`), restores focus to `#game-container` on close.
+- **Play Area (`src/System/UI/Play_Area/PlayAreaView.tsx`):** Focused non-scrollable play area (`overflow-hidden`) with Menu Bar above HUD.

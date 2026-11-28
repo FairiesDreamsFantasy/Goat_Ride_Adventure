@@ -1,0 +1,5 @@
+{
+  "module": "System/AI/In-Game/Category/Keyboards_and_Controllers/Keyboard/Secondary",
+  "protected": true,
+  "antiPruningLevel": "10000%"
+}

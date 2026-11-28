@@ -1,0 +1,5 @@
+{
+  "module": "System/Building_Blocks/Sidewalks",
+  "protected": true,
+  "antiPruningLevel": "10000%"
+}

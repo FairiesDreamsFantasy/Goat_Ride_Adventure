@@ -1,16 +1,60 @@
+/**
+ * System/Sound/BGM/BGMManager.ts
+ * Coordinates non-hardcoded BGM playback across dedicated track folders:
+ * - Original_Procedural_Track (default — GitHub main pure ambient behavior, no ascending overlapping tones)
+ * - Biome_Scale_Synth_Track (optional stepped harmonic synth driven by System/AI/In-Game/Category/Sound/BGM)
+ */
 
-export type TrackType = 'farm' | 'jungle' | 'desert' | 'city' | 'mountain' | 'cave' | 'ice_glacier' | 'dungeon';
+import { OriginalProceduralTrackPlayer, TrackType } from './Original_Procedural_Track';
+import { BiomeScaleSynthTrackPlayer } from './Biome_Scale_Synth_Track';
+import { BgmTrackMode } from '../../AI/In-Game/Category/Sound/BGM';
+
+export type { TrackType, BgmTrackMode };
 
 export class BGMManager {
-  private static ctx: AudioContext | null = null;
-  private static currentOsc: OscillatorNode | null = null;
+  private static trackMode: BgmTrackMode = 'original_procedural';
+  private static currentType: TrackType | null = null;
+  private static currentLevel = 1;
+  private static isPlaying = false;
 
-  static playTheme(type: TrackType) {
-    // For "High-Fidelity" procedural BGM (simplified for demo)
-    console.log(`Now playing BGM for: ${type}`);
+  static getTrackMode(): BgmTrackMode {
+    return this.trackMode;
+  }
+
+  static setTrackMode(mode: BgmTrackMode) {
+    if (this.trackMode === mode) return;
+    this.trackMode = mode;
+    if (this.isPlaying && this.currentType) {
+      const activeType = this.currentType;
+      const activeLvl = this.currentLevel;
+      this.stop();
+      this.playTheme(activeType, activeLvl);
+    }
+  }
+
+  static playTheme(type: TrackType, level: number = 1) {
+    this.currentType = type;
+    this.currentLevel = level;
+    this.isPlaying = true;
+
+    OriginalProceduralTrackPlayer.stop();
+    BiomeScaleSynthTrackPlayer.stop();
+
+    if (this.trackMode === 'biome_synth') {
+      BiomeScaleSynthTrackPlayer.playTheme(type, level);
+    } else {
+      OriginalProceduralTrackPlayer.playTheme(type);
+    }
+  }
+
+  static setPaused(isPaused: boolean) {
+    OriginalProceduralTrackPlayer.setPaused(isPaused);
+    BiomeScaleSynthTrackPlayer.setPaused(isPaused);
   }
 
   static stop() {
-    // Stop all BGM
+    OriginalProceduralTrackPlayer.stop();
+    BiomeScaleSynthTrackPlayer.stop();
+    this.isPlaying = false;
   }
 }

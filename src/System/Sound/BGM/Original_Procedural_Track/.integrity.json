@@ -1,0 +1,6 @@
+{
+  "module": "System/Sound/BGM/Original_Procedural_Track",
+  "protected": true,
+  "source": "https://github.com/FairiesDreamsFantasy/Goat_Ride_Adventure.git#main",
+  "antiPruningLevel": "10000%"
+}

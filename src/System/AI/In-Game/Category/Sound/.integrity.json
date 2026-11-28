@@ -1,0 +1,5 @@
+{
+  "module": "System/AI/In-Game/Category/Sound",
+  "protected": true,
+  "antiPruningLevel": "10000%"
+}

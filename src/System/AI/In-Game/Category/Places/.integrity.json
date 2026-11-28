@@ -1,0 +1,5 @@
+{
+  "module": "System/AI/In-Game/Category/Places",
+  "protected": true,
+  "antiPruningLevel": "10000%"
+}

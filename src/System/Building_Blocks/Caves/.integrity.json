@@ -1,0 +1,5 @@
+{
+  "module": "System/Building_Blocks/Caves",
+  "protected": true,
+  "antiPruningLevel": "10000%"
+}

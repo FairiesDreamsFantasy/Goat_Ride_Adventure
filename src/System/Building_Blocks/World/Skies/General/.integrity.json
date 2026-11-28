@@ -1,0 +1,5 @@
+{
+  "module": "System/Building_Blocks/World/Skies/General",
+  "protected": true,
+  "antiPruningLevel": "10000%"
+}

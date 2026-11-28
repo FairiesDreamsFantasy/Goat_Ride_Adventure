@@ -366,7 +366,7 @@ const GENERATED_RIDERS: RiderCharacter[] = [
   },
   {
     id: 'nadia',
-    name: 'Nina',
+    name: 'Nadia',
     bio: 'An explorer from North Africa who has charted many of the "Ghost Grove" paths. She uses ancient scientific techniques to find her way.',
     height: '5 feet 5 inches',
     ethnicity: 'North African (Berber)',

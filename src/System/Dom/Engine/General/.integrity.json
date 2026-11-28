@@ -1,0 +1,5 @@
+{
+  "module": "System/Dom/Engine/General",
+  "protected": true,
+  "antiPruningLevel": "10000%"
+}

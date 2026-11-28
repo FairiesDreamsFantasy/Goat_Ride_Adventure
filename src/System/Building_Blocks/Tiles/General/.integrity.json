@@ -1,0 +1,5 @@
+{
+  "module": "System/Building_Blocks/Tiles/General",
+  "protected": true,
+  "antiPruningLevel": "10000%"
+}

@@ -1,0 +1,5 @@
+{
+  "module": "System/AI/In-Game/Category/Levels/General",
+  "protected": true,
+  "antiPruningLevel": "10000%"
+}

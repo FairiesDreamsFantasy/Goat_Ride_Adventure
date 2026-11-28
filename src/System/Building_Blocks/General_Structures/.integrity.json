@@ -1,0 +1,5 @@
+{
+  "module": "System/Building_Blocks/General_Structures",
+  "protected": true,
+  "antiPruningLevel": "10000%"
+}

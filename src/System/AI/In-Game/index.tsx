@@ -1,7 +1,8 @@
 /**
  * In-Game AI Core Subsystem
  * Unifies Pseudorandom Functions, Opponents Engine, Drift Guard, Animations,
- * Goat Animal AI, Rider AI, Accessibility Narrations & Places, and Procedural Visuals.
+ * Goat Animal AI, Rider AI, Accessibility Narrations & Places, Procedural Visuals,
+ * and centralized player kinematics.
  */
 
 export * from './Category/Pseudorandom_Functions';
@@ -45,3 +46,44 @@ export * from './Category/Rider';
 export * from './Category/Accessibility';
 export * from './Category/Visuals/Animations';
 export * from './Category';
+
+export interface PlayerGoatModifiers {
+  speed: number;
+  jump: number;
+  maxSpeed: number;
+  jumpEnergy: number;
+}
+
+/**
+ * Centralized goat kinematics calibration for player control (mirrors original size speeds cleanly).
+ */
+export function resolvePlayerGoatModifiers(size: string): PlayerGoatModifiers {
+  let speed = 1.0;
+  let jump = 1.0;
+  let jumpEnergy = 0.55;
+
+  if (size === 'small') {
+    speed = 1.2;
+    jump = 0.9;
+    jumpEnergy = 0.48;
+  } else if (size === 'large') {
+    speed = 0.8;
+    jump = 1.3;
+    jumpEnergy = 0.55;
+  } else if (size === 'largest') {
+    speed = 0.5;
+    jump = 0.92;
+    jumpEnergy = 0.62;
+  } else if (size === 'giant') {
+    speed = 0.4;
+    jump = 1.5;
+    jumpEnergy = 0.55;
+  }
+
+  return {
+    speed,
+    jump,
+    maxSpeed: Number((5 * speed).toFixed(2)),
+    jumpEnergy
+  };
+}

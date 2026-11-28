@@ -1,0 +1,5 @@
+{
+  "module": "System/Sound/BGM/Biome_Scale_Synth_Track/General",
+  "protected": true,
+  "antiPruningLevel": "10000%"
+}

@@ -1,0 +1,5 @@
+{
+  "module": "System/Sound/BGM/Original_Procedural_Track/General",
+  "protected": true,
+  "antiPruningLevel": "10000%"
+}

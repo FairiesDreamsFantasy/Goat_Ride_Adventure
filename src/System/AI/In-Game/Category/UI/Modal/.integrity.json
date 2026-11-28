@@ -1,0 +1,5 @@
+{
+  "module": "System/AI/In-Game/Category/UI/Modal",
+  "protected": true,
+  "antiPruningLevel": "10000%"
+}

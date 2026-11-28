@@ -1,0 +1,5 @@
+{
+  "module": "System/Building_Blocks/Bricks/General",
+  "protected": true,
+  "antiPruningLevel": "10000%"
+}

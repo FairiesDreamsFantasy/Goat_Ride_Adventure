@@ -1,0 +1,5 @@
+{
+  "module": "System/AI/In-Game/Category/UI/Rider_Selection_Screen",
+  "protected": true,
+  "antiPruningLevel": "10000%"
+}

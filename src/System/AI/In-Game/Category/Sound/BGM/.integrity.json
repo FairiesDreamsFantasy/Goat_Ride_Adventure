@@ -1,0 +1,5 @@
+{
+  "module": "System/AI/In-Game/Category/Sound/BGM",
+  "protected": true,
+  "antiPruningLevel": "10000%"
+}

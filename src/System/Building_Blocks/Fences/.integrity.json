@@ -1,0 +1,5 @@
+{
+  "module": "System/Building_Blocks/Fences",
+  "protected": true,
+  "antiPruningLevel": "10000%"
+}

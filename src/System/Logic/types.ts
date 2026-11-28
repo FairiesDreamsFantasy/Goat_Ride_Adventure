@@ -74,6 +74,44 @@ export interface RiderCharacter {
   babylonFree: boolean;
 }
 
+export type VisualMode =
+  | 'standard'
+  | 'high_contrast'
+  | 'monochrome_green'
+  | 'monochrome_amber'
+  | 'grayscale'
+  | 'pixelated';
+
+export type VisualDimensionMode =
+  | '2d'
+  | '3d'
+  | '2d_3d_mix'
+  | 'simulated_3d'
+  | 'polygons'
+  | 'pixelations';
+
+export type VisualColorMode =
+  | 'full_color'
+  | 'grayscale'
+  | 'monochrome'
+  | 'high_contrast';
+
+export type MonochromeVariant =
+  | 'p1_green_phosphor'
+  | 'amber_crt'
+  | 'high_contrast_bw'
+  | 'paper_white';
+
+export interface VisualPreferences {
+  dimensionMode: VisualDimensionMode;
+  colorMode: VisualColorMode;
+  monochromeVariant: MonochromeVariant;
+  dotMatrix: boolean;
+}
+
+export type ViewMode = 'POV' | 'Rider';
+export type KeyboardLayoutMode = 'primary' | 'secondary';
+
 export interface PlayerState {
   x: number;
   y: number;
@@ -86,6 +124,8 @@ export interface PlayerState {
   targetSpeed: number;
   isJumping: boolean;
   cruiseControl: boolean;
+  goatId?: string;
+  viewMode?: ViewMode;
   characteristics: GoatCharacteristics;
   selectedRider?: RiderCharacter;
   rider?: RiderCharacter;

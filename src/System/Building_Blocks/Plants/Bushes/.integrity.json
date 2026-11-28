@@ -1,0 +1,5 @@
+{
+  "module": "System/Building_Blocks/Plants/Bushes",
+  "protected": true,
+  "antiPruningLevel": "10000%"
+}

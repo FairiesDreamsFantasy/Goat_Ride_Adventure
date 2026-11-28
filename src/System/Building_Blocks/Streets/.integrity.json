@@ -1,0 +1,5 @@
+{
+  "module": "System/Building_Blocks/Streets",
+  "protected": true,
+  "antiPruningLevel": "10000%"
+}

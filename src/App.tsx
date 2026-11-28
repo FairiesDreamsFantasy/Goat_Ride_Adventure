@@ -33,7 +33,7 @@ export default function App() {
     <div className="min-h-screen bg-black">
       {view === 'landing' && <LandingPage onStartGame={goToRiderSelection} />}
       {view === 'rider_selection' && <RiderSelectionScreen onSelect={handleRiderSelect} onBack={() => setView('landing')} />}
-      {view === 'selection' && <GoatSelectionScreen onSelect={handleStart} onBack={() => setView('rider_selection')} />}
+      {view === 'selection' && <GoatSelectionScreen onSelect={handleStart} onBack={() => setView('rider_selection')} selectedRider={selectedRider} />}
       {view === 'interstitial' && <InterstitialAd onComplete={handleAdComplete} />}
       {view === 'play' && <PlayAreaView onBack={() => setView('selection')} selectedGoat={selectedGoat} selectedRider={selectedRider} />}
     </div>

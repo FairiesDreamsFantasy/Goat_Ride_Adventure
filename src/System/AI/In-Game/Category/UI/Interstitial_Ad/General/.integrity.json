@@ -1,0 +1,5 @@
+{
+  "module": "System/AI/In-Game/Category/UI/Interstitial_Ad/General",
+  "protected": true,
+  "antiPruningLevel": "10000%"
+}

@@ -1,0 +1,5 @@
+{
+  "module": "System/Building_Blocks/Bridges",
+  "protected": true,
+  "antiPruningLevel": "10000%"
+}

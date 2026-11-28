@@ -1,0 +1,5 @@
+{
+  "module": "System/Building_Blocks/Mountains/General",
+  "protected": true,
+  "antiPruningLevel": "10000%"
+}

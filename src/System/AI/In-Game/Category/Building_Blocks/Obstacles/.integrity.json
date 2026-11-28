@@ -1,0 +1,5 @@
+{
+  "module": "System/AI/In-Game/Category/Building_Blocks/Obstacles",
+  "protected": true,
+  "antiPruningLevel": "10000%"
+}

@@ -70,11 +70,20 @@ export function computeOpponentDecision(
   let targetLane = Math.max(-4, Math.min(3, Math.round(opponentX / 100)));
 
   // 2. Obstacle Sensing & Avoidance Window
-  const lookaheadDist = (traits.style === 'cautious' ? 360 : traits.style === 'steady' ? 280 : 200) + Math.min(50, level * 2);
+  // Dynamically incorporate PredictorEngine telemetry model alongside opponent traits
+  const lookaheadDist = (traits.style === 'cautious' ? 360 : traits.style === 'steady' ? 280 : 210) + Math.min(60, level * 2);
 
-  const nearestObstacle = upcomingObstacles.find(
-    obs => !obs.cleared && obs.z > opponentZ && obs.z < opponentZ + lookaheadDist
-  );
+  const candidates = upcomingObstacles
+    .filter(obs => !obs.cleared && obs.z > opponentZ && obs.z < opponentZ + lookaheadDist)
+    .sort((a, b) => (a.z - opponentZ) - (b.z - opponentZ));
+
+  // Prioritize the nearest upcoming obstacle intersecting or adjacent to this opponent's current lane
+  const nearestObstacle =
+    candidates.find(obs => {
+      const obsLane = Math.round(obs.x / 100);
+      const obsWidth = obs.width || 1;
+      return Math.abs(targetLane - obsLane) < (obsWidth / 2 + 0.55);
+    }) || candidates[0];
 
   let obstacleAvoiding = false;
 
