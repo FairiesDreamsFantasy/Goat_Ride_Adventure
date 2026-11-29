@@ -44,6 +44,13 @@ function goatBundleStructurePlugin(): Plugin {
           'utf-8'
         );
       }
+
+      for (const shieldFile of ['agents.md', 'AGENTS.md']) {
+        const copiedShieldPath = path.resolve(__dirname, resolvedOutDir, shieldFile);
+        if (fs.existsSync(copiedShieldPath)) {
+          fs.rmSync(copiedShieldPath, { force: true });
+        }
+      }
     },
   };
 }

@@ -1,0 +1,11 @@
+{
+  "module": "scripts",
+  "protected": true,
+  "antiPruningLevel": "10000%",
+  "files": [
+    "cpanel-deploy.sh",
+    "agents.md"
+  ],
+  "deployPath": "/home/fairiesd/public_html/Arcade/Goat_Ride_Adventure",
+  "repoPath": "/home/fairiesd/repositories/Goat_Ride_Adventure"
+}

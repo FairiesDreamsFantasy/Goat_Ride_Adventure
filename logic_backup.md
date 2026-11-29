@@ -65,3 +65,4 @@ Goat Ride Adventure is an advanced, scientifically-grounded 3D riding simulation
 - `Assets/JS/index.js` & `Assets/JS/index.html`
 - `Assets/CSS/style.css` & `Assets/CSS/index.html`
 - Unused `public/portable/` removed on user confirmation so `dist/` ships strictly the compiled bundle.
+- `public/AGENTS.md` and `public/agents.md` prevent template zeroing out while `vite.config.ts` cleans shield copies from `dist/`; `.cpanel.yml` delegates safely to `scripts/cpanel-deploy.sh`.

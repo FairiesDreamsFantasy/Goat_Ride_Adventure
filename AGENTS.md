@@ -38,3 +38,7 @@
   - `Resolution/` (Supporting SD, HD, Low, Medium, High, Very_High, Ultra-High, 2K, 4K, 8K, 16K, 32K, 64K, 128K, 256K, 512K, 1024K, 2048K, 4096K, 8192K, Very_Low, and Ultra-Low profile grids)
   - `Engine/` (The independent graphics pipeline and frame buffers)
 
+## Bundle Template, `public/`, & cPanel Deployment Protections
+- **Anti-Zeroing-Out Protection (`public/` & `AGENTS.md`):** Keep `public/AGENTS.md` and `public/agents.md` permanently protected against zeroing out, blank overwrites, or deletion. `vite.config.ts` strips copied shield files out of `dist/` during `closeBundle` so `dist/` and live deployment targets stay clean.
+- **Required Production Bundle Structure (`Goat_Ride_Adventure/`):** Every build (`vite build`) must output non-empty `index.html`, `Assets/index.html`, `Assets/JS/index.js`, `Assets/JS/index.html`, `Assets/CSS/style.css`, and `Assets/CSS/index.html` with `<title>Goat Ride Adventure</title>`, `<meta name="keywords" content="Goat, Ride, Adventure" />`, and relative `./` paths.
+- **cPanel & GitHub Workflows (`.cpanel.yml`, `scripts/cpanel-deploy.sh`, `.github/workflows/`):** `.cpanel.yml` delegates strictly to `/bin/sh scripts/cpanel-deploy.sh` with Perl `YAML::Syck`-safe syntax and explicit repository (`/home/fairiesd/repositories/Goat_Ride_Adventure`) and live target (`/home/fairiesd/public_html/Arcade/Goat_Ride_Adventure`) paths. Track the `production-build` branch in cPanel Git™ Version Control (or ensure Node/npm runs in `$PATH`) so cPanel never falls into `"Last Deployed: Not Available"`.

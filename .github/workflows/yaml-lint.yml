@@ -21,6 +21,15 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Validate cPanel script and AGENTS anti-zeroing shields
+        run: |
+          set -euo pipefail
+          test -s AGENTS.md
+          test -s public/AGENTS.md
+          test -s public/agents.md
+          test -s scripts/cpanel-deploy.sh
+          sh -n scripts/cpanel-deploy.sh
+
       - name: Validate YAML syntax of .cpanel.yml and workflows
         run: |
           set -euo pipefail
@@ -52,12 +61,19 @@ jobs:
           if not isinstance(tasks, list) or len(tasks) == 0:
               print("INVALID_CPANEL_SCHEMA: missing deployment.tasks list", file=sys.stderr)
               sys.exit(1)
+          for task in tasks:
+              if ": " in str(task):
+                  print(f"UNSAFE_SYCK_COLON_IN_TASK: {task}", file=sys.stderr)
+                  sys.exit(1)
           joined = "\n".join(str(t) for t in tasks)
           if "/home/fairiesd/public_html/Arcade/Goat_Ride_Adventure" not in joined:
               print("INVALID_CPANEL_DEPLOYPATH", file=sys.stderr)
               sys.exit(1)
           if "/home/fairiesd/repositories/Goat_Ride_Adventure" not in joined:
               print("INVALID_CPANEL_REPOPATH", file=sys.stderr)
+              sys.exit(1)
+          if "scripts/cpanel-deploy.sh" not in joined:
+              print("MISSING_CPANEL_DEPLOY_SCRIPT_INVOCATION", file=sys.stderr)
               sys.exit(1)
           print("CPANEL_SCHEMA_AND_PATHS_VERIFIED")
           PY
