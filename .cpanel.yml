@@ -3,4 +3,4 @@ deployment:
   tasks:
     - export REPOPATH=/home/fairiesd/repositories/Goat_Ride_Adventure
     - export DEPLOYPATH=/home/fairiesd/public_html/Arcade/Goat_Ride_Adventure
-    - /bin/sh scripts/cpanel-deploy.sh "$REPOPATH" "$DEPLOYPATH"
+    - /bin/sh /home/fairiesd/repositories/Goat_Ride_Adventure/scripts/cpanel-deploy.sh "${REPOPATH:-/home/fairiesd/repositories/Goat_Ride_Adventure}" "${DEPLOYPATH:-/home/fairiesd/public_html/Arcade/Goat_Ride_Adventure}"
