@@ -71,11 +71,20 @@ jobs:
           test ! -e dist/agents.md
           test ! -e dist/AGENTS.md
           test ! -e dist/assets/aistudio
+          test ! -e dist/Goat_Ride_Adventure
+          test -s public/Goat_Ride_Adventure/index.html
+          test -s public/Goat_Ride_Adventure/Assets/index.html
+          test -s public/Goat_Ride_Adventure/Assets/JS/index.js
+          test -s public/Goat_Ride_Adventure/Assets/JS/vendor.js
+          test -s public/Goat_Ride_Adventure/Assets/JS/index.html
+          test -s public/Goat_Ride_Adventure/Assets/CSS/style.css
+          test -s public/Goat_Ride_Adventure/Assets/CSS/index.html
+          test "$(wc -c < public/Goat_Ride_Adventure/Assets/JS/index.js)" -ge 100000
           grep -q "./Assets/JS/index.js" dist/index.html
           grep -q "./Assets/CSS/style.css" dist/index.html
           grep -q "<title>Goat Ride Adventure</title>" dist/index.html
           grep -q 'content="Goat, Ride, Adventure"' dist/index.html
-          echo "Verified non-stub dist/ bundle successfully."
+          echo "Verified non-stub dist/ and public/Goat_Ride_Adventure/ bundles successfully."
 
       - name: Upload verified production bundle artifact
         uses: actions/upload-artifact@v4
@@ -84,6 +93,48 @@ jobs:
           path: dist/
           retention-days: 14
           if-no-files-found: error
+
+  sync-main-bundle:
+    name: Sync Compiled public/Goat_Ride_Adventure Bundle on main
+    needs: validate-and-build
+    if: >-
+      github.event_name != 'pull_request' &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name != 'workflow_dispatch' || inputs.deploy_target == 'auto')
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository main branch
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Download verified production bundle artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: goat-ride-adventure-dist
+          path: dist
+
+      - name: Sync verified compiled bundle into public/Goat_Ride_Adventure
+        run: |
+          set -euo pipefail
+          test "$(wc -c < dist/Assets/JS/index.js)" -ge 100000
+          test "$(wc -c < dist/Assets/JS/vendor.js)" -ge 50000
+          test "$(wc -c < dist/Assets/CSS/style.css)" -ge 10000
+          mkdir -p public/Goat_Ride_Adventure
+          rm -rf public/Goat_Ride_Adventure/Assets
+          cp -a dist/Assets public/Goat_Ride_Adventure/Assets
+          cp -f dist/index.html public/Goat_Ride_Adventure/index.html
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/Goat_Ride_Adventure
+          if git diff --cached --quiet; then
+            echo "public/Goat_Ride_Adventure on main is already up to date."
+          else
+            git commit -m "chore(bundle): sync compiled public/Goat_Ride_Adventure (${GITHUB_SHA::7}) [skip ci]"
+            git push origin HEAD:main
+          fi
 
   publish-production-branch:
     name: Sync Verified Bundle to production-build Branch

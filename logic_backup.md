@@ -65,4 +65,4 @@ Goat Ride Adventure is an advanced, scientifically-grounded 3D riding simulation
 - `Assets/JS/index.js` & `Assets/JS/index.html`
 - `Assets/CSS/style.css` & `Assets/CSS/index.html`
 - Unused `public/portable/` removed on user confirmation so `dist/` ships strictly the compiled bundle.
-- `public/AGENTS.md` and `public/agents.md` prevent template zeroing out while `vite.config.ts` cleans shield copies and `assets/aistudio` uploads from `dist/`; `.cpanel.yml` aligns with official `export REPOPATH` / `export DEPLOYPATH` syntax and delegates to `scripts/cpanel-deploy.sh` with non-stub byte-threshold checks (`index.js >= 100 KB`, `vendor.js >= 50 KB`, `style.css >= 10 KB`).
+- `public/AGENTS.md`, `public/agents.md`, and `public/Goat_Ride_Adventure/` shields prevent bundle zeroing out while `vite.config.ts` strips non-bundle copies from `dist/` and mirrors verified `dist/` builds into `public/Goat_Ride_Adventure/` for zero-Node `main` deployment via `.cpanel.yml` + `scripts/cpanel-deploy.sh`.

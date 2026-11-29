@@ -52,6 +52,11 @@ function goatBundleStructurePlugin(): Plugin {
         }
       }
 
+      const copiedRecursiveBundleDir = path.resolve(__dirname, resolvedOutDir, 'Goat_Ride_Adventure');
+      if (fs.existsSync(copiedRecursiveBundleDir)) {
+        fs.rmSync(copiedRecursiveBundleDir, { recursive: true, force: true });
+      }
+
       const copiedAiStudioDir = path.resolve(__dirname, resolvedOutDir, 'assets', 'aistudio');
       if (fs.existsSync(copiedAiStudioDir)) {
         fs.rmSync(copiedAiStudioDir, { recursive: true, force: true });
@@ -59,6 +64,31 @@ function goatBundleStructurePlugin(): Plugin {
         if (fs.existsSync(copiedAssetsLowerDir) && fs.readdirSync(copiedAssetsLowerDir).length === 0) {
           fs.rmdirSync(copiedAssetsLowerDir);
         }
+      }
+
+      // Sync verified compiled bundle into public/Goat_Ride_Adventure/ (guarded against stubs/zeroing)
+      const distRoot = path.resolve(__dirname, resolvedOutDir);
+      const distIndex = path.join(distRoot, 'index.html');
+      const distEntryJs = path.join(distRoot, 'Assets', 'JS', 'index.js');
+      const distVendorJs = path.join(distRoot, 'Assets', 'JS', 'vendor.js');
+      const distStyleCss = path.join(distRoot, 'Assets', 'CSS', 'style.css');
+      const hasValidCompiledBundle =
+        fs.existsSync(distIndex) &&
+        fs.statSync(distIndex).size >= 500 &&
+        fs.existsSync(distEntryJs) &&
+        fs.statSync(distEntryJs).size >= 100000 &&
+        fs.existsSync(distVendorJs) &&
+        fs.statSync(distVendorJs).size >= 50000 &&
+        fs.existsSync(distStyleCss) &&
+        fs.statSync(distStyleCss).size >= 10000;
+
+      if (hasValidCompiledBundle) {
+        const publicBundleDir = path.resolve(__dirname, 'public', 'Goat_Ride_Adventure');
+        const publicBundleAssetsDir = path.join(publicBundleDir, 'Assets');
+        fs.mkdirSync(publicBundleDir, { recursive: true });
+        fs.rmSync(publicBundleAssetsDir, { recursive: true, force: true });
+        fs.cpSync(path.join(distRoot, 'Assets'), publicBundleAssetsDir, { recursive: true });
+        fs.copyFileSync(distIndex, path.join(publicBundleDir, 'index.html'));
       }
     },
   };

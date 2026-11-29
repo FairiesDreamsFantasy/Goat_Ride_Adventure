@@ -48,10 +48,14 @@ SRC=""
 CWD_DIR="$(pwd)"
 if has_verified_bundle "$REPOPATH/dist"; then
   SRC="$REPOPATH/dist"
+elif has_verified_bundle "$REPOPATH/public/Goat_Ride_Adventure"; then
+  SRC="$REPOPATH/public/Goat_Ride_Adventure"
 elif has_verified_bundle "$REPOPATH"; then
   SRC="$REPOPATH"
 elif [ "$REPOPATH" = "$CWD_DIR" ] && has_verified_bundle "./dist"; then
   SRC="./dist"
+elif [ "$REPOPATH" = "$CWD_DIR" ] && has_verified_bundle "./public/Goat_Ride_Adventure"; then
+  SRC="./public/Goat_Ride_Adventure"
 elif [ "$REPOPATH" = "$CWD_DIR" ] && has_verified_bundle "."; then
   SRC="."
 elif [ -f "$REPOPATH/package.json" ] && command -v npm >/dev/null 2>&1; then

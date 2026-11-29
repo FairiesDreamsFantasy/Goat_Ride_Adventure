@@ -42,18 +42,19 @@ deployment:
 - Follows official cPanel `Guide to Git™ — Deployment` structure (`export DEPLOYPATH=...`) while staying 100% Perl `YAML::Syck`-safe (zero `: `, zero tabs, zero wildcards `*`).
 - Checks for an existing verified, non-stub production bundle in strict precedence order:
   1. `$REPOPATH/dist/` (prebuilt `dist/` folder inside `/home/fairiesd/repositories/Goat_Ride_Adventure`)
-  2. `$REPOPATH/` (if tracking the `production-build` branch)
-  3. `./dist/` and `.`
+  2. `$REPOPATH/public/Goat_Ride_Adventure/` (compiled bundle tracked directly on `main`—allows zero-Node cPanel deployment!)
+  3. `$REPOPATH/` (if tracking the `production-build` branch)
   4. `npm ci --prefer-offline || npm install --no-package-lock` + `npm run build` (probing `ea-nodejs*`, `alt-nodejs*`, `nodevenv`, `nvm`, and `volta` paths without modifying `package-lock.json` or dirtying the working tree)
 - Enforces strict non-stub byte size checks (`index.html >= 500 B`, `Assets/JS/index.js >= 100 KB`, `Assets/JS/vendor.js >= 50 KB`, `Assets/CSS/style.css >= 10 KB`, plus relative `./Assets/` link and metadata checks) before syncing cleanly into `$DEPLOYPATH/Assets/` (`rsync --delete` scoped to `Assets/` so stale folders like `Assets/Game_Workings/` are purged while `.htaccess`, `.well-known/`, and `cgi-bin/` stay untouched).
 
 ### `.github/workflows/build-and-deploy.yml`
-1. **`validate-and-build`**: Runs `npm ci`, `npm run lint`, `npm run build`, enforces real byte-size thresholds (`index.js >= 100 KB`, `vendor.js >= 50 KB`, `style.css >= 10 KB`), verifies `./Assets/` relative links and `<title>`/`<meta name="keywords">`, confirms `dist/agents.md`, `dist/AGENTS.md`, and `dist/assets/aistudio` are absent, and uploads `goat-ride-adventure-dist`.
-2. **`publish-production-branch`**: Packages verified `dist/` + `.cpanel.yml` + `scripts/cpanel-deploy.sh` cleanly onto `production-build`.
-3. **`deploy-cpanel-ssh`** *(optional)*: Uses `CPANEL_SSH_HOST`, `CPANEL_SSH_USER`, and `CPANEL_SSH_KEY` (optional `CPANEL_SSH_PORT`) to sync `Assets/` cleanly (`--delete`) and `index.html` into `/home/fairiesd/public_html/Arcade/Goat_Ride_Adventure`.
+1. **`validate-and-build`**: Runs `npm ci`, `npm run lint`, `npm run build` (which also updates `public/Goat_Ride_Adventure/`), enforces real byte-size thresholds (`index.js >= 100 KB`, `vendor.js >= 50 KB`, `style.css >= 10 KB`) on both `dist/` and `public/Goat_Ride_Adventure/`, confirms `dist/agents.md`, `dist/AGENTS.md`, `dist/assets/aistudio`, and `dist/Goat_Ride_Adventure` are excluded, and uploads `goat-ride-adventure-dist`.
+2. **`sync-main-bundle`**: Automatically keeps `public/Goat_Ride_Adventure/` compiled and committed on `main` (`[skip ci]`) whenever source changes are pushed to `main`.
+3. **`publish-production-branch`**: Packages verified `dist/` + `.cpanel.yml` + `scripts/cpanel-deploy.sh` cleanly onto `production-build`.
+4. **`deploy-cpanel-ssh`** *(optional)*: Uses `CPANEL_SSH_HOST`, `CPANEL_SSH_USER`, and `CPANEL_SSH_KEY` (optional `CPANEL_SSH_PORT`) to sync `Assets/` cleanly (`--delete`) and `index.html` into `/home/fairiesd/public_html/Arcade/Goat_Ride_Adventure`.
 
 ### `.github/workflows/yaml-lint.yml`
-- Uses Node 22 + `js-yaml` (eliminating missing system `PyYAML` dependency risks) to verify zero tabs, non-zero files, `AGENTS.md`/`public/AGENTS.md`/`public/agents.md` shields, `sh -n scripts/cpanel-deploy.sh`, zero `: ` sequences in `.cpanel.yml`, and official `export REPOPATH` / `export DEPLOYPATH` paths.
+- Uses Node 22 + `js-yaml` (eliminating missing system `PyYAML` dependency risks) to verify zero tabs, non-zero files, `AGENTS.md`/`public/AGENTS.md`/`public/agents.md`/`public/Goat_Ride_Adventure/AGENTS.md`/`public/Goat_Ride_Adventure/agents.md` shields, `sh -n scripts/cpanel-deploy.sh`, zero `: ` sequences in `.cpanel.yml`, and official `export REPOPATH` / `export DEPLOYPATH` paths.
 
 ---
 
