@@ -1,0 +1,5 @@
+{
+  "module": "System/Registry/UI/Game_Over",
+  "protected": true,
+  "antiPruningLevel": "10000%"
+}

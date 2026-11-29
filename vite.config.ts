@@ -10,12 +10,12 @@ function createDirectoryGuardHtml(relativeRootHref: string): string {
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Goat Ride Adventure</title>
-    <meta name="keywords" content="Goat, Ride, Adventure" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Redirecting</title>
     <meta http-equiv="refresh" content="0; url=${relativeRootHref}" />
   </head>
   <body>
-    <p><a href="${relativeRootHref}">Return to Goat Ride Adventure</a></p>
+    <p><a href="${relativeRootHref}">Continue</a></p>
   </body>
 </html>
 `;

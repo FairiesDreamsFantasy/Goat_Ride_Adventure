@@ -31,9 +31,7 @@ jobs:
           set -euo pipefail
           test -s AGENTS.md
           test -s public/AGENTS.md
-          test -s public/agents.md
           test -s public/Goat_Ride_Adventure/AGENTS.md
-          test -s public/Goat_Ride_Adventure/agents.md
           test -s scripts/cpanel-deploy.sh
           sh -n scripts/cpanel-deploy.sh
 

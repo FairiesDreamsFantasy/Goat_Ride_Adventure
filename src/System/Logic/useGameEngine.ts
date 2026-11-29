@@ -33,6 +33,7 @@ import {
   resolveAmbientDroneProfile
 } from '../AI/In-Game';
 import { guardGameKeyScrolling } from '../Dom';
+import { AssemblyRuntimeGovernor, PythonVariantEngine, RustEngineStabilizer } from '../Engine';
 
 export interface UseGameEngineOptions {
   pausedOutside?: boolean;
@@ -133,6 +134,12 @@ export function useGameEngine(
   const comboCountRef = useRef(0);
   const farmAmbienceRef = useRef<{ gain: GainNode; source: AudioBufferSourceNode } | null>(null);
   const opponentsRef = useRef<ComputerOpponent[]>([]);
+  const assemblyGovernorRef = useRef<AssemblyRuntimeGovernor | null>(null);
+  const pythonVariantEngineRef = useRef<PythonVariantEngine | null>(null);
+  const rustStabilizerRef = useRef<RustEngineStabilizer | null>(null);
+  if (!assemblyGovernorRef.current) assemblyGovernorRef.current = new AssemblyRuntimeGovernor();
+  if (!pythonVariantEngineRef.current) pythonVariantEngineRef.current = new PythonVariantEngine();
+  if (!rustStabilizerRef.current) rustStabilizerRef.current = new RustEngineStabilizer();
 
   const tapStateRef = useRef<{
     key: string;
@@ -805,6 +812,75 @@ export function useGameEngine(
       }
     }
 
+    if (assemblyGovernorRef.current && pythonVariantEngineRef.current) {
+      const asmStabilized = assemblyGovernorRef.current.stabilizeSimulationFrame({
+        x: p.x,
+        y: p.y,
+        z: p.z,
+        vx: p.vx,
+        vy: p.vy,
+        vz: p.vz,
+        speed: p.speed,
+        targetSpeed: p.targetSpeed,
+        rotation: p.rotation,
+        distance: distanceRef.current,
+        maxSpeedCap: maxSpeed,
+        gaitIntervalMs: gallopInterval,
+        timestampMs: typeof performance !== 'undefined' ? performance.now() : Date.now()
+      });
+
+      const pyStabilized = pythonVariantEngineRef.current.stabilizeWithPythonVariants({
+        x: asmStabilized.x,
+        y: asmStabilized.y,
+        z: asmStabilized.z,
+        vy: asmStabilized.vy,
+        speed: asmStabilized.speed,
+        targetSpeed: asmStabilized.targetSpeed,
+        rotation: asmStabilized.rotation,
+        distance: asmStabilized.distance,
+        maxSpeedCap: maxSpeed,
+        activeObstaclesCount: obstaclesRef.current.length,
+        activeTreatsCount: treatsRef.current.length
+      });
+
+      p.x = pyStabilized.x;
+      p.y = pyStabilized.y;
+      p.z = pyStabilized.z;
+      p.vy = pyStabilized.vy;
+      p.speed = pyStabilized.speed;
+      p.targetSpeed = pyStabilized.targetSpeed;
+      p.rotation = pyStabilized.rotation;
+      distanceRef.current = pyStabilized.distance;
+
+      if (rustStabilizerRef.current) {
+        const rustRes = rustStabilizerRef.current.stabilizeSimulationState({
+          x: p.x,
+          y: p.y,
+          z: p.z,
+          vx: p.vx,
+          vy: p.vy,
+          vz: p.vz,
+          speed: p.speed,
+          targetSpeed: p.targetSpeed,
+          rotation: p.rotation,
+          distance: distanceRef.current,
+          maxSpeedCap: maxSpeed
+        });
+        if (rustRes.ok) {
+          p.x = rustRes.value.x;
+          p.y = rustRes.value.y;
+          p.z = rustRes.value.z;
+          p.vx = rustRes.value.vx;
+          p.vy = rustRes.value.vy;
+          p.vz = rustRes.value.vz;
+          p.speed = rustRes.value.speed;
+          p.targetSpeed = rustRes.value.targetSpeed;
+          p.rotation = rustRes.value.rotation;
+          distanceRef.current = rustRes.value.distance;
+        }
+      }
+    }
+
     if (scoreRef.current > topScoreRef.current) {
       topScoreRef.current = scoreRef.current;
       setTopScore(scoreRef.current);
@@ -892,6 +968,10 @@ export function useGameEngine(
           opp.vy = 0;
           opp.isJumping = false;
         }
+      }
+
+      if (rustStabilizerRef.current) {
+        rustStabilizerRef.current.stabilizeOpponent(opp, Math.max(4, maxSpeed * 1.6));
       }
     });
 

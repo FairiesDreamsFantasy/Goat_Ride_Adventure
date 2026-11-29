@@ -91,6 +91,13 @@ export default function PlayAreaView({ onBack, selectedGoat, selectedRider }: Pl
           hasOpenMenuBarPopover: openMenu !== null,
           activeScreen: 'play_area'
         });
+        if (escapeDecision.action === 'close_modal') {
+          setShowAd(false);
+          if (escapeDecision.restoreStageFocus) {
+            restoreGameFocus(containerRef.current);
+          }
+          return;
+        }
         if (escapeDecision.action === 'close_menu_bar') {
           setOpenMenu(null);
           if (escapeDecision.restoreStageFocus) {

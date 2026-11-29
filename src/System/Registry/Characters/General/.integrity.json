@@ -1,0 +1,5 @@
+{
+  "module": "System/Registry/Characters/General",
+  "protected": true,
+  "antiPruningLevel": "10000%"
+}

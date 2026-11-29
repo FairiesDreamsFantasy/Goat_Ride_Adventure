@@ -1,0 +1,5 @@
+{
+  "module": "System/Registry/UI/Screen_Reader/General",
+  "protected": true,
+  "antiPruningLevel": "10000%"
+}

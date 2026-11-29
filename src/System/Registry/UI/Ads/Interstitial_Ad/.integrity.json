@@ -1,0 +1,5 @@
+{
+  "module": "System/Registry/UI/Ads/Interstitial_Ad",
+  "protected": true,
+  "antiPruningLevel": "10000%"
+}

@@ -83,7 +83,12 @@ jobs:
           grep -q "./Assets/JS/index.js" dist/index.html
           grep -q "./Assets/CSS/style.css" dist/index.html
           grep -q "<title>Goat Ride Adventure</title>" dist/index.html
-          grep -q 'content="Goat, Ride, Adventure"' dist/index.html
+          grep -q '<meta name="keywords" content="Goat, Ride, Adventure">' dist/index.html
+          grep -q "<title>Goat Ride Adventure</title>" public/Goat_Ride_Adventure/index.html
+          grep -q '<meta name="keywords" content="Goat, Ride, Adventure">' public/Goat_Ride_Adventure/index.html
+          ! grep -q 'name="keywords"' dist/Assets/index.html
+          ! grep -q 'name="keywords"' dist/Assets/JS/index.html
+          ! grep -q 'name="keywords"' dist/Assets/CSS/index.html
           echo "Verified non-stub dist/ and public/Goat_Ride_Adventure/ bundles successfully."
 
       - name: Upload verified production bundle artifact

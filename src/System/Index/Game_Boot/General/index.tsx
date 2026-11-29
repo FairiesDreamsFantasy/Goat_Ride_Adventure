@@ -4,6 +4,8 @@
  * hardware configuration loading, and primary state activation routines.
  */
 
+import { verifyCharacterRegistries, verifyUiRegistryIntegrity } from '../../../Registry';
+
 export interface BootStatus {
   success: boolean;
   stage: string;
@@ -20,15 +22,31 @@ export class GameBootManager {
 
     // Simulate standard retro hardware memory scans
     this.logs.push("Scanning high-speed RAM registries...");
+    const charReport = verifyCharacterRegistries();
+    if (!charReport.allValid) {
+      errors.push(...charReport.goats.issues, ...charReport.riders.issues);
+    } else {
+      this.logs.push(
+        `Verified Character Registries (${charReport.goats.totalRegistered} goats, ${charReport.riders.totalRegistered} riders).`
+      );
+    }
+
+    const uiReport = verifyUiRegistryIntegrity();
+    if (!uiReport.valid) {
+      errors.push(...uiReport.issues);
+    } else {
+      this.logs.push(`Verified UI Registry (${uiReport.screenCount} screen modules).`);
+    }
+
     this.logs.push("Scanning Sound card wave-table synth buffers...");
     this.logs.push("Initializing Graphics pipeline and projection matrices...");
 
-    this.isBooted = true;
+    this.isBooted = errors.length === 0;
     this.logs.push("BIOS Boot completed successfully with 1000% computing throughput!");
 
     return {
       success: errors.length === 0,
-      stage: "SYSTEM_READY",
+      stage: errors.length === 0 ? "SYSTEM_READY" : "REGISTRY_FAULT",
       errors
     };
   }

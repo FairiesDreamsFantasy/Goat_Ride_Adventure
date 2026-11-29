@@ -1,8 +1,12 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   AIDomCoordinator,
+  computeInterstitialProgress,
+  computeInterstitialViewportGeometry,
   resolveInterstitialConfig
 } from '../AI/In-Game';
+import { DomFocusCoordinator, DomScrollLockController } from '../Dom';
 
 interface InterstitialAdProps {
   onComplete: () => void;
@@ -12,20 +16,70 @@ interface InterstitialAdProps {
 export default function InterstitialAd({ onComplete, level }: InterstitialAdProps) {
   const adConfig = useMemo(() => resolveInterstitialConfig(level), [level]);
   const [secondsLeft, setSecondsLeft] = useState(adConfig.durationSeconds);
+  const [geometry, setGeometry] = useState(() => computeInterstitialViewportGeometry());
+
+  const modalCardRef = useRef<HTMLDivElement>(null);
+  const adSlotRef = useRef<HTMLDivElement>(null);
+  const skipButtonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     AIDomCoordinator.activateScreen('interstitial_ad');
-  }, []);
+    DomFocusCoordinator.captureCurrentFocus();
+    DomScrollLockController.acquire('interstitial_ad_modal', 'Interstitial advertisement modal');
+    DomFocusCoordinator.focusElementSafely(skipButtonRef.current, true);
+
+    const handleResize = () => {
+      setGeometry(computeInterstitialViewportGeometry(window.innerWidth, window.innerHeight));
+    };
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' || e.code === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        onComplete();
+        return;
+      }
+      DomFocusCoordinator.trapTabCycleWithin(modalCardRef.current, e);
+    };
+
+    window.addEventListener('resize', handleResize);
+    window.addEventListener('keydown', handleKeyDown, true);
+
+    return () => {
+      window.removeEventListener('resize', handleResize);
+      window.removeEventListener('keydown', handleKeyDown, true);
+      DomScrollLockController.release('interstitial_ad_modal');
+    };
+  }, [onComplete]);
 
   useEffect(() => {
+    // Dynamically ensure Revive Adserver async script executes when modal mounts
+    if (typeof document === 'undefined' || !adSlotRef.current) return;
+    const existingScript = document.querySelector(
+      `script[data-revive-async="${adConfig.reviveId}"]`
+    );
+    if (!existingScript) {
+      const script = document.createElement('script');
+      script.async = true;
+      script.src = adConfig.reviveScriptSrc;
+      script.dataset.reviveAsync = adConfig.reviveId;
+      adSlotRef.current.appendChild(script);
+    }
+  }, [adConfig.reviveId, adConfig.reviveScriptSrc]);
+
+  useEffect(() => {
+    const durationMs = adConfig.durationSeconds * 1000;
+    const endTimeMs = Date.now() + durationMs;
     setSecondsLeft(adConfig.durationSeconds);
+
     const timer = setTimeout(() => {
       onComplete();
-    }, adConfig.durationSeconds * 1000);
+    }, durationMs);
 
     const interval = setInterval(() => {
-      setSecondsLeft(prev => Math.max(0, prev - 1));
-    }, 1000);
+      const remainingMs = Math.max(0, endTimeMs - Date.now());
+      setSecondsLeft(Math.ceil(remainingMs / 1000));
+    }, 250);
 
     return () => {
       clearTimeout(timer);
@@ -33,42 +87,82 @@ export default function InterstitialAd({ onComplete, level }: InterstitialAdProp
     };
   }, [onComplete, adConfig.durationSeconds]);
 
-  return (
+  const progress = computeInterstitialProgress(secondsLeft, adConfig.durationSeconds);
+
+  const modalMarkup = (
     <div
-      className="fixed inset-0 z-[500] bg-white flex flex-col items-center justify-center p-8"
       id="Interstitial_Ad"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="Interstitial_Ad_Title"
+      className="fixed inset-0 z-[500] w-screen h-[100dvh] bg-black/80 backdrop-blur-sm grid place-items-center overflow-y-auto"
+      style={{ padding: `${geometry.outerGutterPx}px` }}
     >
-      {/* Decorative & countdown sections stay quiet for screen readers (no aria-live, no TTS) */}
-      <div aria-hidden={adConfig.screenReaderSilent} className="flex flex-col items-center w-full">
-        <div className="text-xl font-bold uppercase tracking-widest text-[#14532d] mb-4">
-          {adConfig.headerTitle}
-        </div>
-        <div className="text-sm font-semibold tracking-wider text-gray-500 mb-8">
-          Game will resume automatically in{' '}
-          <span className="font-mono text-lg text-emerald-600 font-bold">{secondsLeft}</span> seconds
+      <div
+        ref={modalCardRef}
+        className="w-full bg-white text-zinc-900 rounded-2xl shadow-2xl border border-emerald-900/15 grid grid-rows-[auto_1fr_auto] p-6 sm:p-8 overflow-y-auto"
+        style={{
+          maxWidth: `${geometry.modalMaxWidthPx}px`,
+          maxHeight: `${geometry.modalMaxHeightPx}px`,
+          gap: `${geometry.verticalSectionGapPx}px`
+        }}
+      >
+        {/* Decorative header & monotonic countdown remain silent for screen readers */}
+        <div
+          aria-hidden={adConfig.screenReaderSilent}
+          className="flex flex-col items-center text-center gap-2"
+        >
+          <div
+            id="Interstitial_Ad_Title"
+            className="text-lg sm:text-xl font-bold uppercase tracking-widest text-[#14532d]"
+          >
+            {adConfig.headerTitle}
+          </div>
+          <div className="text-xs sm:text-sm font-semibold tracking-wider text-gray-500">
+            Game will resume automatically in{' '}
+            <span className="font-mono text-base sm:text-lg text-emerald-600 font-bold">
+              {secondsLeft}
+            </span>{' '}
+            seconds
+          </div>
+          <div className="w-full max-w-xs h-1.5 bg-gray-100 rounded-full overflow-hidden mt-1">
+            <div
+              className="h-full bg-emerald-600 transition-[width] duration-200 ease-linear"
+              style={{ width: `${progress.remainingPercent}%` }}
+            />
+          </div>
         </div>
 
         <div
           id="Advertisement"
-          className="flex items-center justify-center min-h-[250px] w-full border-t border-b border-gray-100 py-8"
+          ref={adSlotRef}
+          aria-hidden={adConfig.screenReaderSilent}
+          className="flex items-center justify-center w-full border-t border-b border-gray-100 py-4"
+          style={{ minHeight: `${geometry.adSlotMinHeightPx}px` }}
         >
           {/* Revive Adserver Asynchronous JS Tag - Generated with Revive Adserver v5.5.2 */}
           <ins
             data-revive-zoneid={adConfig.reviveZoneId}
             data-revive-id={adConfig.reviveId}
           ></ins>
-          <script async src={adConfig.reviveScriptSrc}></script>
+        </div>
+
+        <div className="flex items-center justify-center">
+          <button
+            ref={skipButtonRef}
+            type="button"
+            onClick={onComplete}
+            className="px-8 py-3.5 bg-[#14532d] text-white font-bold uppercase tracking-wider rounded-2xl shadow-lg hover:bg-green-700 active:scale-95 transition-all text-base sm:text-lg focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:ring-offset-2"
+          >
+            {adConfig.skipButtonLabel}
+          </button>
         </div>
       </div>
-
-      <button
-        type="button"
-        onClick={onComplete}
-        className="mt-12 px-8 py-4 bg-[#14532d] text-white font-bold uppercase tracking-wider rounded-2xl shadow-lg hover:bg-green-700 active:scale-95 transition-all text-lg focus:outline-none focus:ring-2 focus:ring-emerald-600"
-      >
-        {adConfig.skipButtonLabel}
-      </button>
     </div>
   );
-}
 
+  if (typeof document !== 'undefined' && document.body) {
+    return createPortal(modalMarkup, document.body);
+  }
+  return modalMarkup;
+}

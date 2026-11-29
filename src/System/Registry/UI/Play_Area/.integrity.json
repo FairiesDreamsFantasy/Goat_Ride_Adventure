@@ -1,0 +1,5 @@
+{
+  "module": "System/Registry/UI/Play_Area",
+  "protected": true,
+  "antiPruningLevel": "10000%"
+}

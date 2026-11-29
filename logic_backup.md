@@ -4,7 +4,14 @@
 Goat Ride Adventure is an advanced, scientifically-grounded 3D riding simulation and arcade game designed with forward-facing POV and third-person Rider perspectives, realistic goat gait physics, custom synthesized audio routing through a master gain & dynamics compressor, and screen-reader accessibility.
 
 ## System Directory Architecture
-- `src/System/Engine/`: Core game loop, collision detection, physics calculation, Science/Acoustics reverberation & binaural panner, and narrator hooks.
+- `src/System/Engine/`: Core game loop, collision detection, physics calculation, Science/Acoustics reverberation & binaural panner, narrator hooks, plus expanded stabilization kernels:
+  - `Assembly/`: `AssemblyRuntimeGovernor` coordinating `C/` (`CMemoryArena`, FNV-1a checksums, fixed timestep), `C/C_Plus_Plus/` (`CppFrameRingBuffer`, RAII rollback guard, delta filter, lane bounds), `C/C_Sharp/` (`CSharpObjectPool`, `CSharpWatchdogTimer`, `CSharpManagedStateSanitizer`), and `Web_Assembly/` (binary WebAssembly v1 `STABILIZER_WASM_BINARY` & `WebAssemblyStabilizerKernel`).
+  - `Python/`: `PythonVariantEngine` implementing stabilization kernels for all 8 Python variants (`CPython`, `PyPy`, `Cython`, `MicroPython`, `Pyodide`, `IronPython`, `Jython`, `Stackless`).
+  - `Rust/`: `RustEngineStabilizer` implementing algebraic `RustResult`/`RustOption`, `RustBorrowCell` single-writer borrow checker, `RustFixedVec`, checked/saturating math, and epoch-sealed player/opponent kinematic stabilization.
+- `src/System/Registry/`:
+  - `Characters/Goats/`: Full 18-goat registry (16 standard + 2 premium), imperial-to-SI biometric dimension parsing, Froude stride kinematics, and `verifyGoatRegistryIntegrity()` wired into `GameBootManager` POST.
+  - `Characters/Riders/`: Full 37-rider registry (3 core + 33 roster + Generic POV), imperial height parsing, camera perspective mode queries (`POV`/`Rider`), Babylon-free verification, and `verifyRiderRegistryIntegrity()`.
+  - `UI/`: Full screen & view registry (`Landing_Page/`, `Rider_Selection/`, `Goat_Selection/`, `Ads/Interstitial_Ad/`, `Play_Area/`, `Game_Over/`, `Screen_Reader/`) governing scroll policies, portal centering, DOM IDs, visual options catalog, and `verifyUiRegistryIntegrity()`.
 - `src/System/AI/In-Game/Category/Pseudorandom_Functions/`:
   - `General/index.tsx`: Mulberry32 PRNG, Box-Muller Gaussian distribution, hash functions, and 1D smooth noise functions.
   - `Opponents/General/index.tsx`: Opponent AI trait profile generator, rubber-banding speed modifier, and reaction jitter.
@@ -56,13 +63,13 @@ Goat Ride Adventure is an advanced, scientifically-grounded 3D riding simulation
 - **Landing Page (`src/System/components/LandingPage.tsx`):** Version `1.0.6`, supports scroll bars (`overflow-y-auto`), uses relative `./` header links, and removes footer download links.
 - **Rider Selection (`src/System/components/RiderSelectionScreen.tsx`):** 37 riders (36 unique named characters + Generic POV). Supports scroll bars (`overflow-y-auto`).
 - **Goat Selection (`src/System/UI/Goat_Selection/GoatSelectionScreen.tsx`):** 16 base + 2 unlockable goats. Supports scroll bars (`overflow-y-auto`).
-- **Interstitial Ad (`src/System/components/InterstitialAd.tsx`):** Quiet for screen readers (zero TTS / zero `aria-live`), restores focus to `#game-container` on close.
+- **Interstitial Ad (`src/System/components/InterstitialAd.tsx`):** Portal-mounted centered modal governed by `computeInterstitialViewportGeometry()` and `computeInterstitialProgress()` (`grid place-items-center` inside `100dvh`, symmetric outer gutters, monotonic progress bar, scroll lock, Tab focus trap, Escape dismissal), quiet for screen readers (zero TTS / zero `aria-live`), restoring focus to `#game-container` on close.
 - **Play Area (`src/System/UI/Play_Area/PlayAreaView.tsx`):** Focused non-scrollable play area (`overflow-hidden`) with Menu Bar above HUD.
 
 ## Production Bundle Structure (`Goat_Ride_Adventure/`)
-- `index.html` (`<title>Goat Ride Adventure</title>`, `<meta name="keywords" content="Goat, Ride, Adventure" />`, relative `./` base paths)
-- `Assets/index.html`
-- `Assets/JS/index.js` & `Assets/JS/index.html`
+- `index.html` (`<title>Goat Ride Adventure</title>`, `<meta name="keywords" content="Goat, Ride, Adventure">` exclusively inside root/bundle `index.html`, relative `./` base paths)
+- `Assets/index.html` (noindex directory guard without `keywords` meta)
+- `Assets/JS/index.js`, `Assets/JS/vendor.js`, & `Assets/JS/index.html`
 - `Assets/CSS/style.css` & `Assets/CSS/index.html`
 - Unused `public/portable/` removed on user confirmation so `dist/` ships strictly the compiled bundle.
-- `public/AGENTS.md`, `public/agents.md`, and `public/Goat_Ride_Adventure/` shields prevent bundle zeroing out while `vite.config.ts` strips non-bundle copies from `dist/` and mirrors verified `dist/` builds into `public/Goat_Ride_Adventure/` for zero-Node `main` deployment via `.cpanel.yml` + `scripts/cpanel-deploy.sh`.
+- `public/AGENTS.md` and `public/Goat_Ride_Adventure/AGENTS.md` shields prevent bundle zeroing out without case collisions while `vite.config.ts` strips non-bundle copies from `dist/` and mirrors verified `dist/` builds into `public/Goat_Ride_Adventure/` for zero-Node `main` deployment via `.cpanel.yml` + `scripts/cpanel-deploy.sh`.

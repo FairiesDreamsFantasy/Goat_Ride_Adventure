@@ -54,7 +54,7 @@ deployment:
 4. **`deploy-cpanel-ssh`** *(optional)*: Uses `CPANEL_SSH_HOST`, `CPANEL_SSH_USER`, and `CPANEL_SSH_KEY` (optional `CPANEL_SSH_PORT`) to sync `Assets/` cleanly (`--delete`) and `index.html` into `/home/fairiesd/public_html/Arcade/Goat_Ride_Adventure`.
 
 ### `.github/workflows/yaml-lint.yml`
-- Uses Node 22 + `js-yaml` (eliminating missing system `PyYAML` dependency risks) to verify zero tabs, non-zero files, `AGENTS.md`/`public/AGENTS.md`/`public/agents.md`/`public/Goat_Ride_Adventure/AGENTS.md`/`public/Goat_Ride_Adventure/agents.md` shields, `sh -n scripts/cpanel-deploy.sh`, zero `: ` sequences in `.cpanel.yml`, and official `export REPOPATH` / `export DEPLOYPATH` paths.
+- Uses Node 22 + `js-yaml` (eliminating missing system `PyYAML` dependency risks) to verify zero tabs, non-zero files, `AGENTS.md`/`public/AGENTS.md`/`public/Goat_Ride_Adventure/AGENTS.md` shields, `sh -n scripts/cpanel-deploy.sh`, zero `: ` sequences in `.cpanel.yml`, and official `export REPOPATH` / `export DEPLOYPATH` paths.
 
 ---
 

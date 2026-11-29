@@ -1,0 +1,5 @@
+{
+  "module": "System/Registry/UI/Rider_Selection",
+  "protected": true,
+  "antiPruningLevel": "10000%"
+}

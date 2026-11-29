@@ -1,0 +1,5 @@
+{
+  "module": "System/Registry/UI/Ads",
+  "protected": true,
+  "antiPruningLevel": "10000%"
+}

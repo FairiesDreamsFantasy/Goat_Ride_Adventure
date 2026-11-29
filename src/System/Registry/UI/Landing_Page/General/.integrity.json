@@ -1,0 +1,5 @@
+{
+  "module": "System/Registry/UI/Landing_Page/General",
+  "protected": true,
+  "antiPruningLevel": "10000%"
+}
