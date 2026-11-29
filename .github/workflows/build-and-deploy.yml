@@ -143,6 +143,7 @@ jobs:
 
           WORK_DIR="$(mktemp -d)"
           cp -a dist/. "$WORK_DIR/"
+          echo "{\"commit\": \"${GITHUB_SHA}\", \"timestamp\": \"$(date -u +'%Y-%m-%dT%H:%M:%SZ')\"}" > "$WORK_DIR/build-meta.json"
           cp -f .cpanel.yml "$WORK_DIR/.cpanel.yml"
           mkdir -p "$WORK_DIR/scripts"
           cp -f scripts/cpanel-deploy.sh "$WORK_DIR/scripts/cpanel-deploy.sh"
@@ -171,6 +172,7 @@ jobs:
           test "$(wc -c < Assets/JS/index.js)" -ge 100000
           test -s .cpanel.yml
           test -s scripts/cpanel-deploy.sh
+          test -s build-meta.json
           test ! -e agents.md
           test ! -e AGENTS.md
 
