@@ -1,0 +1,5 @@
+{
+  "module": "System/Maintenance/Version",
+  "protected": true,
+  "antiPruningLevel": "10000%"
+}

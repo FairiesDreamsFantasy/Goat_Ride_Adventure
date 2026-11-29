@@ -1,0 +1,5 @@
+{
+  "module": "System/Registry/Sound/BGM",
+  "protected": true,
+  "antiPruningLevel": "10000%"
+}

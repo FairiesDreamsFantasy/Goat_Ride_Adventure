@@ -1,0 +1,5 @@
+{
+  "module": "System/Registry/Visuals/General",
+  "protected": true,
+  "antiPruningLevel": "10000%"
+}

@@ -4,7 +4,15 @@
  * hardware configuration loading, and primary state activation routines.
  */
 
-import { verifyCharacterRegistries, verifyUiRegistryIntegrity } from '../../../Registry';
+import {
+  verifyAiInGameRegistryIntegrity,
+  verifyCharacterRegistries,
+  verifyHardwareVirtualizationRegistry,
+  verifySoundRegistryIntegrity,
+  verifyUiRegistryIntegrity,
+  verifyVisualsRegistryIntegrity,
+} from '../../../Registry';
+import { verifyMaintenanceSubsystem } from '../../../Maintenance';
 
 export interface BootStatus {
   success: boolean;
@@ -38,8 +46,50 @@ export class GameBootManager {
       this.logs.push(`Verified UI Registry (${uiReport.screenCount} screen modules).`);
     }
 
-    this.logs.push("Scanning Sound card wave-table synth buffers...");
-    this.logs.push("Initializing Graphics pipeline and projection matrices...");
+    const soundReport = verifySoundRegistryIntegrity();
+    if (!soundReport.valid) {
+      errors.push(...soundReport.issues);
+    } else {
+      this.logs.push(
+        `Scanning Sound card wave-table synth buffers (${soundReport.environmentCount} acoustic environments, ${soundReport.eqBandCount} EQ bands)...`
+      );
+    }
+
+    const visualsReport = verifyVisualsRegistryIntegrity();
+    if (!visualsReport.valid) {
+      errors.push(...visualsReport.issues);
+    } else {
+      this.logs.push(
+        `Initializing Graphics pipeline (${visualsReport.modeCount} modes, ${visualsReport.resolutionCount} resolutions)...`
+      );
+    }
+
+    const aiReport = verifyAiInGameRegistryIntegrity();
+    if (!aiReport.valid) {
+      errors.push(...aiReport.issues);
+    } else {
+      this.logs.push(
+        `Verified In-Game AI Registry (${aiReport.moduleCount} modules, ${aiReport.laneCount} lanes).`
+      );
+    }
+
+    const hwReport = verifyHardwareVirtualizationRegistry();
+    if (!hwReport.valid) {
+      errors.push(...hwReport.issues);
+    } else {
+      this.logs.push(
+        `Verified Hardware Virtualization Registry (${hwReport.unitCount} emulated units, ${hwReport.ramBytes}B RAM).`
+      );
+    }
+
+    const maintenanceReport = verifyMaintenanceSubsystem();
+    if (!maintenanceReport.valid) {
+      errors.push(...maintenanceReport.issues);
+    } else {
+      this.logs.push(
+        `Verified Maintenance Subsystem (v${maintenanceReport.appVersion}, sweep #${maintenanceReport.sweep.sweepId}).`
+      );
+    }
 
     this.isBooted = errors.length === 0;
     this.logs.push("BIOS Boot completed successfully with 1000% computing throughput!");

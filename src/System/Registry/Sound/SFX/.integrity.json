@@ -1,0 +1,5 @@
+{
+  "module": "System/Registry/Sound/SFX",
+  "protected": true,
+  "antiPruningLevel": "10000%"
+}

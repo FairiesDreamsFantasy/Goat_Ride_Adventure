@@ -1,0 +1,5 @@
+{
+  "module": "System/Registry/Hardware_Virtualization",
+  "protected": true,
+  "antiPruningLevel": "10000%"
+}

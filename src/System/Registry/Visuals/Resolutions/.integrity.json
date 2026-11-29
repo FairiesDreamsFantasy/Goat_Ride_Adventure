@@ -1,0 +1,5 @@
+{
+  "module": "System/Registry/Visuals/Resolutions",
+  "protected": true,
+  "antiPruningLevel": "10000%"
+}

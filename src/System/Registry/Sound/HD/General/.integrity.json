@@ -1,0 +1,5 @@
+{
+  "module": "System/Registry/Sound/HD/General",
+  "protected": true,
+  "antiPruningLevel": "10000%"
+}

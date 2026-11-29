@@ -1,0 +1,5 @@
+{
+  "module": "System/Registry/AI/In-Game/General",
+  "protected": true,
+  "antiPruningLevel": "10000%"
+}

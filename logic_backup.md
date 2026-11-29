@@ -12,6 +12,14 @@ Goat Ride Adventure is an advanced, scientifically-grounded 3D riding simulation
   - `Characters/Goats/`: Full 18-goat registry (16 standard + 2 premium), imperial-to-SI biometric dimension parsing, Froude stride kinematics, and `verifyGoatRegistryIntegrity()` wired into `GameBootManager` POST.
   - `Characters/Riders/`: Full 37-rider registry (3 core + 33 roster + Generic POV), imperial height parsing, camera perspective mode queries (`POV`/`Rider`), Babylon-free verification, and `verifyRiderRegistryIntegrity()`.
   - `UI/`: Full screen & view registry (`Landing_Page/`, `Rider_Selection/`, `Goat_Selection/`, `Ads/Interstitial_Ad/`, `Play_Area/`, `Game_Over/`, `Screen_Reader/`) governing scroll policies, portal centering, DOM IDs, visual options catalog, and `verifyUiRegistryIntegrity()`.
+  - `Sound/` (`SFX/`, `BGM/`, `HD/`): Registers Sabine acoustic environments, 9-band EQ, panner & compressor telemetry, BGM track modes & scale archetypes, HD DSP capabilities, and `verifySoundRegistryIntegrity()`.
+  - `Visuals/` (`Animations/`, `Resolutions/`): Registers 10 visual rendering/color modes, gait profiles, `SD`..`8192K` resolutions + 7 quality scales, and `verifyVisualsRegistryIntegrity()`.
+  - `AI/In-Game/`: Registers 18 deterministic In-Game AI modules, 8-lane `DRIFT_GUARD_CONFIG`, goat size calibration, gait/breed/temperament lookups, and `verifyAiInGameRegistryIntegrity()`.
+  - `Hardware_Virtualization/`: Registers `CPU`, `RAM`, `Video_Card`, `Sound_Card`, `GPU` descriptors, `createVirtualHardwareProfile()`, and `verifyHardwareVirtualizationRegistry()`.
+- `src/System/Maintenance/`:
+  - `Version/`: SemVer parsing/comparison (`1.0.6`), compatibility guards, and `SYSTEM_VERSION_MANIFEST`.
+  - `Updater/`: `Ping/` (RTT & jitter probes, exponential backoff), `Handshake/` (FNV-1a challenge/response & capability negotiation), `Validator/` (bundle size & relative-path manifest checks), and `runUpdaterPreflight()`.
+  - `Engine/` & `General/`: `SystemMaintenanceEngine` diagnostic sweeps and `verifyMaintenanceSubsystem()` wired into `GameBootManager` POST.
 - `src/System/AI/In-Game/Category/Pseudorandom_Functions/`:
   - `General/index.tsx`: Mulberry32 PRNG, Box-Muller Gaussian distribution, hash functions, and 1D smooth noise functions.
   - `Opponents/General/index.tsx`: Opponent AI trait profile generator, rubber-banding speed modifier, and reaction jitter.

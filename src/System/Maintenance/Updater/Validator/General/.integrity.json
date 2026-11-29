@@ -1,0 +1,5 @@
+{
+  "module": "System/Maintenance/Updater/Validator/General",
+  "protected": true,
+  "antiPruningLevel": "10000%"
+}

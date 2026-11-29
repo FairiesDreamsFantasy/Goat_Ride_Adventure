@@ -12,3 +12,5 @@ export * from '../Controllers';
 export * from '../Engine';
 export * from '../Maintenance';
 export * from '../Accessibility';
+export * from '../AI';
+export * from '../Hardware_Virtualization';
