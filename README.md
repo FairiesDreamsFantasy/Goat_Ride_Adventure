@@ -38,9 +38,9 @@ This project includes automated GitHub Actions workflows and a cPanel deployment
 
 Key configuration files:
 
-- `.cpanel.yml`: Deploys a verified non-empty production bundle into `/home/fairiesd/public_html/Arcade/Goat_Ride_Adventure` with strict zero-overwrite checks (preserving `.htaccess`, `.well-known/`, and `cgi-bin/`).
-- `.github/workflows/build-and-deploy.yml`: Runs `npm run lint` and `npm run build`, verifies non-empty `dist/` output, publishes an atomic `production-build` branch for cPanel Git pull, and optionally syncs via SSH secrets (`CPANEL_SSH_HOST`, `CPANEL_SSH_USER`, `CPANEL_SSH_KEY`, optional `CPANEL_SSH_PORT`).
-- `.github/workflows/yaml-lint.yml`: Validates YAML syntax, tab-free 2-space indentation, non-zero file integrity, and required cPanel paths on workflow/manifest changes.
+- `.cpanel.yml` & `scripts/cpanel-deploy.sh`: Deploys a verified non-empty production bundle into `/home/fairiesd/public_html/Arcade/Goat_Ride_Adventure` with `YAML::Syck`-safe syntax and strict zero-overwrite checks (preserving `.htaccess`, `.well-known/`, and `cgi-bin/` and excluding internal shields).
+- `.github/workflows/build-and-deploy.yml`: Runs `npm run lint` and `npm run build`, verifies non-empty `dist/` output, publishes a clean `production-build` branch for cPanel Git pull (recommended branch to track in cPanel), and optionally syncs via SSH secrets (`CPANEL_SSH_HOST`, `CPANEL_SSH_USER`, `CPANEL_SSH_KEY`, optional `CPANEL_SSH_PORT`).
+- `.github/workflows/yaml-lint.yml`: Validates YAML syntax, `scripts/cpanel-deploy.sh` POSIX shell syntax, `AGENTS.md`/`public/AGENTS.md` anti-zeroing shields, tab-free 2-space indentation, and required cPanel paths.
 - `.github/workflows/README.md`: Full syntax reference and local verification commands for keeping `.yml` files error-free.
 
 ## Licensing
