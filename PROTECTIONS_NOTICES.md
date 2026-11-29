@@ -110,3 +110,12 @@ All code, logic, folder structures, audio synthesis systems, mathematical gait f
     - **`Items/` (`src/System/AI/In-Game/Category/Items/`):** Collectible treat items and speed bonus mechanics (`getCatalogItemSpec`).
     - **`Building_Blocks/Flooring/Accessibility/Radar/` (`src/System/AI/In-Game/Category/Building_Blocks/Flooring/Accessibility/Radar/`):** Audio radar scanning and surface flooring telemetry (`evaluateAudioRadarScan`).
 
+19. **GitHub Workflows, cPanel Deployment & YAML Syntax Protections:**
+    - **`.cpanel.yml`:** Protected root deployment manifest separating `/home/fairiesd/repositories/Goat_Ride_Adventure` (repository) from `/home/fairiesd/public_html/Arcade/Goat_Ride_Adventure` (live target), guarded by non-empty production bundle validation and `.htaccess` / `.well-known` preservation against zeroing out or accidental overwrites.
+    - **`.github/workflows/build-and-deploy.yml` & `yaml-lint.yml`:** Protected CI/CD workflow definitions validating TypeScript (`tsc --noEmit`), Vite production builds, YAML syntax integrity, atomic `production-build` branch publishing, and optional SSH staging.
+    - **`.github/workflows/README.md` & Root `README.md`:** Maintain verified YAML syntax guidelines, local validation commands, and path governance, shielded by `.github/agents.md`, `.github/.integrity.json`, `.github/workflows/agents.md`, and `.github/workflows/.integrity.json`.
+
+20. **Version 1.0.6 Landing Page & Standardized `Goat_Ride_Adventure/` Production Bundle Structure:**
+    - **`index.html` & `vite.config.ts`:** Enforces `<title>Goat Ride Adventure</title>`, `<meta name="keywords" content="Goat, Ride, Adventure" />`, and `base: './'` relative linking so subdirectory deployments (including `/Arcade/Goat_Ride_Adventure`) resolve cleanly without root-path breaks.
+    - **Bundle Assets Layout:** `vite build` consistently outputs `index.html`, `Assets/index.html`, `Assets/JS/index.js`, `Assets/JS/index.html`, `Assets/CSS/style.css`, and `Assets/CSS/index.html`, verified by `.cpanel.yml` and `.github/workflows/build-and-deploy.yml`.
+    - **Landing Page (`src/System/components/LandingPage.tsx`):** Updated to `Version 1.0.6` with relative `./` header navigation, removal of redundant footer download links and footer bundle labels (`Goat_Ride_Adventure/Assets`, `index.html`), and user-approved removal of unused `public/portable/` so `dist/` stays lean.

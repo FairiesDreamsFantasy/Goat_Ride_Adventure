@@ -1,0 +1,63 @@
+---
+name: Validate YAML and cPanel Manifest Syntax
+
+on:
+  push:
+    paths:
+      - ".cpanel.yml"
+      - ".github/workflows/**"
+  pull_request:
+    paths:
+      - ".cpanel.yml"
+      - ".github/workflows/**"
+  workflow_dispatch:
+
+jobs:
+  yaml-syntax-check:
+    name: Verify YAML Syntax and Zero-Overwrite Guards
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate YAML syntax of .cpanel.yml and workflows
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib
+          import sys
+          import yaml
+
+          targets = [pathlib.Path('.cpanel.yml')] + sorted(pathlib.Path('.github/workflows').glob('*.y*ml'))
+          for path in targets:
+              if not path.is_file():
+                  print(f"MISSING_FILE: {path}", file=sys.stderr)
+                  sys.exit(1)
+              content = path.read_text(encoding='utf-8')
+              if not content.strip():
+                  print(f"EMPTY_OR_ZEROED_FILE: {path}", file=sys.stderr)
+                  sys.exit(1)
+              if '\t' in content:
+                  print(f"TAB_INDENTATION_FORBIDDEN: {path}", file=sys.stderr)
+                  sys.exit(1)
+              parsed = yaml.safe_load(content)
+              if not isinstance(parsed, dict):
+                  print(f"INVALID_TOP_LEVEL_MAPPING: {path}", file=sys.stderr)
+                  sys.exit(1)
+              print(f"YAML_VALID: {path}")
+
+          cpanel = yaml.safe_load(pathlib.Path('.cpanel.yml').read_text(encoding='utf-8'))
+          tasks = cpanel.get('deployment', {}).get('tasks')
+          if not isinstance(tasks, list) or len(tasks) == 0:
+              print("INVALID_CPANEL_SCHEMA: missing deployment.tasks list", file=sys.stderr)
+              sys.exit(1)
+          joined = "\n".join(str(t) for t in tasks)
+          if "/home/fairiesd/public_html/Arcade/Goat_Ride_Adventure" not in joined:
+              print("INVALID_CPANEL_DEPLOYPATH", file=sys.stderr)
+              sys.exit(1)
+          if "/home/fairiesd/repositories/Goat_Ride_Adventure" not in joined:
+              print("INVALID_CPANEL_REPOPATH", file=sys.stderr)
+              sys.exit(1)
+          print("CPANEL_SCHEMA_AND_PATHS_VERIFIED")
+          PY

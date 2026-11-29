@@ -1,12 +1,57 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
+import fs from 'fs';
 import path from 'path';
-import {defineConfig, loadEnv} from 'vite';
+import {defineConfig, loadEnv, type Plugin} from 'vite';
+
+function createDirectoryGuardHtml(relativeRootHref: string): string {
+  return `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Goat Ride Adventure</title>
+    <meta name="keywords" content="Goat, Ride, Adventure" />
+    <meta http-equiv="refresh" content="0; url=${relativeRootHref}" />
+  </head>
+  <body>
+    <p><a href="${relativeRootHref}">Return to Goat Ride Adventure</a></p>
+  </body>
+</html>
+`;
+}
+
+function goatBundleStructurePlugin(): Plugin {
+  let resolvedOutDir = 'dist';
+  return {
+    name: 'goat-bundle-structure-guards',
+    configResolved(config) {
+      resolvedOutDir = config.build.outDir || 'dist';
+    },
+    closeBundle() {
+      const guardSpecs: Array<{ dirSegments: string[]; relativeRootHref: string }> = [
+        { dirSegments: ['Assets'], relativeRootHref: '../index.html' },
+        { dirSegments: ['Assets', 'JS'], relativeRootHref: '../../index.html' },
+        { dirSegments: ['Assets', 'CSS'], relativeRootHref: '../../index.html' },
+      ];
+
+      for (const spec of guardSpecs) {
+        const targetDir = path.resolve(__dirname, resolvedOutDir, ...spec.dirSegments);
+        fs.mkdirSync(targetDir, { recursive: true });
+        fs.writeFileSync(
+          path.join(targetDir, 'index.html'),
+          createDirectoryGuardHtml(spec.relativeRootHref),
+          'utf-8'
+        );
+      }
+    },
+  };
+}
 
 export default defineConfig(({mode}) => {
   const env = loadEnv(mode, '.', '');
   return {
-    plugins: [react(), tailwindcss()],
+    plugins: [react(), tailwindcss(), goatBundleStructurePlugin()],
     base: './',
     define: {
     },
@@ -14,8 +59,8 @@ export default defineConfig(({mode}) => {
       chunkSizeWarningLimit: 1000,
       rollupOptions: {
         output: {
-          entryFileNames: 'Assets/Game_Workings/index.js',
-          chunkFileNames: 'Assets/Game_Workings/[name].js',
+          entryFileNames: 'Assets/JS/index.js',
+          chunkFileNames: 'Assets/JS/[name].js',
           assetFileNames: (assetInfo) => {
             if (assetInfo.name && assetInfo.name.endsWith('.css')) {
               return 'Assets/CSS/style.css';

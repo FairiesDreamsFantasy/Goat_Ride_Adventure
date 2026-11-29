@@ -1,6 +1,4 @@
 import React, { useEffect, useRef, useState } from 'react';
-import JSZip from 'jszip';
-import { saveAs } from 'file-saver';
 import {
   AIDomCoordinator,
   DEFAULT_SETTINGS_MODAL_COPY,
@@ -9,18 +7,6 @@ import {
   validateApiKeyForModal
 } from '../AI/In-Game';
 import { DomEngine, DomFocusCoordinator } from '../Dom';
-
-// Dynamic raw imports of the standalone portable build so it never goes out-of-sync
-// @ts-ignore
-import rawHtml from '../../../public/portable/index.html?raw';
-// @ts-ignore
-import rawCSS from '../../../public/portable/Assets/CSS/Game_Style.css?raw';
-// @ts-ignore
-import rawAudio from '../../../public/portable/Assets/JS/audio.js?raw';
-// @ts-ignore
-import rawConstants from '../../../public/portable/Assets/JS/constants.js?raw';
-// @ts-ignore
-import rawGame from '../../../public/portable/Assets/JS/game.js?raw';
 
 interface LandingPageProps {
   onStartGame: () => void;
@@ -67,45 +53,12 @@ export default function LandingPage({ onStartGame }: LandingPageProps) {
     };
   }, [showSettings]);
 
-  const handleDownload = async () => {
-    try {
-      const zip = new JSZip();
-      const buildFolder = zip.folder("Goat_Ride_Adventure_Build");
-      const assetsFolder = buildFolder?.folder("Assets");
-      const cssFolder = assetsFolder?.folder("CSS");
-      const jsFolder = assetsFolder?.folder("JS");
-
-      // The standalone HTML shell exactly as requested
-      const htmlContent = rawHtml;
-
-      // Modular standalone game engine - Comprehensive, Scientific & Artistic
-      const cssContent = rawCSS;
-      const constantsJsContent = rawConstants;
-      const audioJsContent = rawAudio;
-      const gameJsContent = rawGame;
-
-      buildFolder?.file("index.html", htmlContent);
-      cssFolder?.file("Game_Style.css", cssContent);
-      jsFolder?.file("constants.js", constantsJsContent);
-      jsFolder?.file("audio.js", audioJsContent);
-      jsFolder?.file("game.js", gameJsContent);
-
-      const content = await zip.generateAsync({ type: "blob" });
-      saveAs(content, "Goat_Ride_Adventure_Source.zip");
-      
-      speak("Your modular standalone goat engine is ready. Upload the contents of the Goat Ride Adventure Build folder to your server.");
-    } catch (error) {
-      console.error("Download failed", error);
-      speak("There was an issue preparing your download.");
-    }
-  };
-
   return (
     <div className="min-h-screen flex flex-col bg-[#f0fdf4] text-[#14532d] font-sans overflow-y-auto">
       <header className="p-12 md:p-24 border-b border-[#14532d]/10 bg-white shadow-sm overflow-hidden relative">
         <div className="max-w-6xl mx-auto relative z-10">
           <h1 className="text-7xl md:text-9xl font-serif font-black uppercase leading-[0.8] tracking-tighter">
-            <a href="/" className="hover:text-green-600 transition-colors">
+            <a href="./" className="hover:text-green-600 transition-colors">
               Goat Ride<br />Adventure
             </a>
           </h1>
@@ -168,7 +121,7 @@ export default function LandingPage({ onStartGame }: LandingPageProps) {
               <p className="font-bold border-l-4 border-green-600 pl-4 py-2 bg-green-50">
                 Each goat is unique.
               </p>
-              <p className="text-sm font-bold opacity-50">Version 1.0.5</p>
+              <p className="text-sm font-bold opacity-50">Version 1.0.6</p>
             </div>
 
             <div className="flex flex-col gap-4">
@@ -246,37 +199,6 @@ export default function LandingPage({ onStartGame }: LandingPageProps) {
             </p>
             <div className="flex flex-wrap justify-center md:justify-start gap-x-6 gap-y-2 text-sm font-bold">
               <a 
-                href="/api/download-production" 
-                className="inline-block text-sm font-bold underline hover:no-underline decoration-green-600 underline-offset-4 text-green-800"
-                onClick={() => {
-                  speak("Preparing and downloading compiled production build.");
-                }}
-              >
-                Download Production Server Build (TSX Compiled)
-              </a>
-              <span className="opacity-20 hidden md:inline">|</span>
-              <a 
-                href="#" 
-                className="inline-block text-sm font-bold underline hover:no-underline decoration-green-600 underline-offset-4 opacity-70 hover:opacity-100"
-                onClick={(e) => {
-                  e.preventDefault();
-                  handleDownload();
-                }}
-              >
-                Download Standalone Portable Build
-              </a>
-              <span className="opacity-20 hidden md:inline">|</span>
-              <a 
-                href="/api/download-source" 
-                className="inline-block text-sm font-bold underline hover:no-underline decoration-green-600 underline-offset-4 opacity-70 hover:opacity-100"
-                onClick={() => {
-                  speak("Initiating dev source code download.");
-                }}
-              >
-                Download Full Source
-              </a>
-              <span className="opacity-20 hidden md:inline">|</span>
-              <a 
                 href="https://github.com/Fairies-Dreams-Fantasy/Goat_Ride_Adventure" 
                 target="_blank" 
                 rel="noopener noreferrer"
@@ -285,11 +207,6 @@ export default function LandingPage({ onStartGame }: LandingPageProps) {
                 Open Source (GitHub)
               </a>
             </div>
-        </div>
-        
-        <div className="flex gap-16 text-[10px] font-black uppercase tracking-widest opacity-50">
-           <span>Goat_Ride_Adventure/Assets</span>
-           <span>index.html</span>
         </div>
       </div>
     </footer>

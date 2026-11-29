@@ -1,0 +1,5 @@
+{
+  "module": ".github",
+  "protected": true,
+  "antiPruningLevel": "10000%"
+}

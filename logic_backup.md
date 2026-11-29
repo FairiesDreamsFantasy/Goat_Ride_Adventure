@@ -53,8 +53,15 @@ Goat Ride Adventure is an advanced, scientifically-grounded 3D riding simulation
 - **Secondary Layout:** `u-u` Place Info, `u-u-u` Position Info, `j` Bleat (`s` brakes only), shared `r` / `Shift+R`, `[` / `]`, `3`, `o`, `v`, `Shift+7`, `Escape`.
 
 ## View Layouts & Scrollbar Support
-- **Landing Page (`src/System/components/LandingPage.tsx`):** Supports scroll bars (`overflow-y-auto`).
+- **Landing Page (`src/System/components/LandingPage.tsx`):** Version `1.0.6`, supports scroll bars (`overflow-y-auto`), uses relative `./` header links, and removes footer download links.
 - **Rider Selection (`src/System/components/RiderSelectionScreen.tsx`):** 37 riders (36 unique named characters + Generic POV). Supports scroll bars (`overflow-y-auto`).
 - **Goat Selection (`src/System/UI/Goat_Selection/GoatSelectionScreen.tsx`):** 16 base + 2 unlockable goats. Supports scroll bars (`overflow-y-auto`).
 - **Interstitial Ad (`src/System/components/InterstitialAd.tsx`):** Quiet for screen readers (zero TTS / zero `aria-live`), restores focus to `#game-container` on close.
 - **Play Area (`src/System/UI/Play_Area/PlayAreaView.tsx`):** Focused non-scrollable play area (`overflow-hidden`) with Menu Bar above HUD.
+
+## Production Bundle Structure (`Goat_Ride_Adventure/`)
+- `index.html` (`<title>Goat Ride Adventure</title>`, `<meta name="keywords" content="Goat, Ride, Adventure" />`, relative `./` base paths)
+- `Assets/index.html`
+- `Assets/JS/index.js` & `Assets/JS/index.html`
+- `Assets/CSS/style.css` & `Assets/CSS/index.html`
+- Unused `public/portable/` removed on user confirmation so `dist/` ships strictly the compiled bundle.

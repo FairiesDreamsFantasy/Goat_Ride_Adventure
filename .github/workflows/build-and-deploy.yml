@@ -1,0 +1,209 @@
+---
+name: Build and Deploy Goat Ride Adventure
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      deploy_target:
+        description: "Deployment method when triggered manually"
+        required: false
+        default: "auto"
+        type: choice
+        options:
+          - auto
+          - production-branch
+          - cpanel-ssh
+          - build-only
+
+concurrency:
+  group: "goat-ride-adventure-${{ github.ref }}"
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  validate-and-build:
+    name: Typecheck, Build, and Verify Production Bundle
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies cleanly
+        run: npm ci
+
+      - name: Run TypeScript typecheck
+        run: npm run lint
+
+      - name: Build Vite production bundle
+        run: npm run build
+
+      - name: Verify non-empty production bundle integrity
+        run: |
+          set -euo pipefail
+          test -d dist
+          test -s dist/index.html
+          test -d dist/Assets
+          test -s dist/Assets/index.html
+          test -s dist/Assets/JS/index.js
+          test -s dist/Assets/JS/index.html
+          test -s dist/Assets/CSS/style.css
+          test -s dist/Assets/CSS/index.html
+          grep -q "Assets/JS/index.js" dist/index.html
+          grep -q "<title>Goat Ride Adventure</title>" dist/index.html
+          grep -q 'content="Goat, Ride, Adventure"' dist/index.html
+          echo "Verified non-empty dist/ bundle successfully."
+
+      - name: Upload verified production bundle artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: goat-ride-adventure-dist
+          path: dist/
+          retention-days: 14
+          if-no-files-found: error
+
+  publish-production-branch:
+    name: Sync Verified Bundle to production-build Branch
+    needs: validate-and-build
+    if: >-
+      github.event_name != 'pull_request' &&
+      (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch') &&
+      (github.event_name != 'workflow_dispatch' || inputs.deploy_target == 'auto' || inputs.deploy_target == 'production-branch')
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Download verified production bundle artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: goat-ride-adventure-dist
+          path: dist
+
+      - name: Verify downloaded bundle before publishing branch
+        run: |
+          set -euo pipefail
+          test -s dist/index.html
+          test -s dist/Assets/index.html
+          test -s dist/Assets/JS/index.js
+          test -s dist/Assets/JS/index.html
+          test -s dist/Assets/CSS/style.css
+          test -s dist/Assets/CSS/index.html
+
+      - name: Publish atomic production-build branch for cPanel Git pull
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          WORK_DIR="$(mktemp -d)"
+          cp -a dist/. "$WORK_DIR/"
+          cp -f .cpanel.yml "$WORK_DIR/.cpanel.yml"
+          if [ -f README.md ]; then cp -f README.md "$WORK_DIR/README.md"; fi
+          if [ -f LICENSE ]; then cp -f LICENSE "$WORK_DIR/LICENSE"; fi
+          if [ -f LICENSE.md ]; then cp -f LICENSE.md "$WORK_DIR/LICENSE.md"; fi
+
+          if git ls-remote --exit-code --heads origin production-build >/dev/null 2>&1; then
+            git fetch origin production-build
+            git checkout -B production-build origin/production-build
+          else
+            git checkout --orphan production-build
+          fi
+
+          find . -maxdepth 1 ! -name '.' ! -name '.git' -exec rm -rf {} +
+          cp -a "$WORK_DIR/." .
+          mkdir -p dist
+          cp -a "$WORK_DIR/." dist/
+          rm -f dist/.cpanel.yml dist/README.md dist/LICENSE dist/LICENSE.md
+
+          test -s index.html
+          test -s Assets/index.html
+          test -s Assets/JS/index.js
+          test -s Assets/JS/index.html
+          test -s Assets/CSS/style.css
+          test -s Assets/CSS/index.html
+          test -s dist/index.html
+          test -s .cpanel.yml
+
+          git add -A
+          if git diff --cached --quiet; then
+            echo "production-build branch is already up to date."
+          else
+            git commit -m "chore(release): publish verified production bundle (${GITHUB_SHA::7})"
+            git push origin production-build
+          fi
+
+  deploy-cpanel-ssh:
+    name: Deploy Bundle to cPanel Live Path via SSH (Optional)
+    needs: validate-and-build
+    if: >-
+      github.event_name != 'pull_request' &&
+      (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch') &&
+      (github.event_name != 'workflow_dispatch' || inputs.deploy_target == 'auto' || inputs.deploy_target == 'cpanel-ssh')
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download verified production bundle artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: goat-ride-adventure-dist
+          path: dist
+
+      - name: Sync verified dist bundle atomically to cPanel via SSH
+        env:
+          CPANEL_SSH_HOST: "${{ secrets.CPANEL_SSH_HOST }}"
+          CPANEL_SSH_PORT: "${{ secrets.CPANEL_SSH_PORT }}"
+          CPANEL_SSH_USER: "${{ secrets.CPANEL_SSH_USER }}"
+          CPANEL_SSH_KEY: "${{ secrets.CPANEL_SSH_KEY }}"
+          CPANEL_REPO_PATH: "/home/fairiesd/repositories/Goat_Ride_Adventure"
+          CPANEL_DEPLOY_PATH: "/home/fairiesd/public_html/Arcade/Goat_Ride_Adventure"
+        run: |
+          set -euo pipefail
+          if [ -z "$CPANEL_SSH_HOST" ] || [ -z "$CPANEL_SSH_USER" ] || [ -z "$CPANEL_SSH_KEY" ]; then
+            echo "cPanel SSH secrets not configured; skipping direct SSH sync (production-build + .cpanel.yml handles cPanel Git deploy)."
+            exit 0
+          fi
+
+          test -s dist/index.html
+          test -s dist/Assets/index.html
+          test -s dist/Assets/JS/index.js
+          test -s dist/Assets/JS/index.html
+          test -s dist/Assets/CSS/style.css
+          test -s dist/Assets/CSS/index.html
+
+          SSH_PORT="${CPANEL_SSH_PORT:-22}"
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$CPANEL_SSH_KEY" > ~/.ssh/cpanel_deploy_key
+          chmod 600 ~/.ssh/cpanel_deploy_key
+          ssh-keyscan -p "$SSH_PORT" -H "$CPANEL_SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null || true
+
+          STAGE_DIR="${CPANEL_REPO_PATH}/.staging_dist"
+          ssh -i ~/.ssh/cpanel_deploy_key -p "$SSH_PORT" "${CPANEL_SSH_USER}@${CPANEL_SSH_HOST}" \
+            "mkdir -p '${STAGE_DIR}' '${CPANEL_DEPLOY_PATH}'"
+
+          rsync -az --delete \
+            -e "ssh -i ~/.ssh/cpanel_deploy_key -p ${SSH_PORT}" \
+            dist/ "${CPANEL_SSH_USER}@${CPANEL_SSH_HOST}:${STAGE_DIR}/"
+
+          ssh -i ~/.ssh/cpanel_deploy_key -p "$SSH_PORT" "${CPANEL_SSH_USER}@${CPANEL_SSH_HOST}" \
+            "test -s '${STAGE_DIR}/index.html' && test -s '${STAGE_DIR}/Assets/index.html' && test -s '${STAGE_DIR}/Assets/JS/index.js' && test -s '${STAGE_DIR}/Assets/JS/index.html' && test -s '${STAGE_DIR}/Assets/CSS/style.css' && test -s '${STAGE_DIR}/Assets/CSS/index.html' && rsync -a --exclude='.htaccess' --exclude='.well-known/' --exclude='cgi-bin/' '${STAGE_DIR}/' '${CPANEL_DEPLOY_PATH}/' && test -s '${CPANEL_DEPLOY_PATH}/index.html'"
+
+          rm -f ~/.ssh/cpanel_deploy_key

@@ -1,0 +1,5 @@
+{
+  "module": ".github/workflows",
+  "protected": true,
+  "antiPruningLevel": "10000%"
+}
