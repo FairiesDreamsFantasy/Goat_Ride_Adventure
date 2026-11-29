@@ -41,7 +41,10 @@ has_verified_bundle() {
   grep -q "./Assets/JS/index.js" "$dir/index.html" &&
   grep -q "./Assets/CSS/style.css" "$dir/index.html" &&
   grep -q "<title>Goat Ride Adventure</title>" "$dir/index.html" &&
-  grep -q 'content="Goat, Ride, Adventure"' "$dir/index.html"
+  grep -q '<meta name="keywords" content="Goat, Ride, Adventure">' "$dir/index.html" &&
+  ! grep -q 'name="keywords"' "$dir/Assets/index.html" &&
+  ! grep -q 'name="keywords"' "$dir/Assets/JS/index.html" &&
+  ! grep -q 'name="keywords"' "$dir/Assets/CSS/index.html"
 }
 
 SRC=""
