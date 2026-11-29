@@ -1,5 +1,18 @@
 {
   "module": ".github/workflows",
   "protected": true,
-  "antiPruningLevel": "10000%"
+  "antiPruningLevel": "10000%",
+  "protectedManifests": [
+    ".cpanel.yml",
+    ".github/workflows/build-and-deploy.yml",
+    ".github/workflows/yaml-lint.yml",
+    "README.md"
+  ],
+  "requiredJobs": [
+    "validate-and-build",
+    "publish-production-branch",
+    "deploy-cpanel-ssh"
+  ],
+  "deployPath": "/home/fairiesd/public_html/Arcade/Goat_Ride_Adventure",
+  "repoPath": "/home/fairiesd/repositories/Goat_Ride_Adventure"
 }

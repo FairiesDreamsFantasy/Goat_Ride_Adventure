@@ -6,15 +6,25 @@ on:
     paths:
       - ".cpanel.yml"
       - ".github/workflows/**"
+      - "scripts/cpanel-deploy.sh"
+      - "vite.config.ts"
+      - "AGENTS.md"
+      - "public/AGENTS.md"
+      - "public/Goat_Ride_Adventure/AGENTS.md"
   pull_request:
     paths:
       - ".cpanel.yml"
       - ".github/workflows/**"
+      - "scripts/cpanel-deploy.sh"
+      - "vite.config.ts"
+      - "AGENTS.md"
+      - "public/AGENTS.md"
+      - "public/Goat_Ride_Adventure/AGENTS.md"
   workflow_dispatch:
 
 jobs:
   yaml-syntax-check:
-    name: Verify YAML Syntax and Zero-Overwrite Guards
+    name: Verify YAML Syntax and Tamper-Protection Guards
     runs-on: ubuntu-latest
 
     steps:
@@ -32,10 +42,17 @@ jobs:
           test -s AGENTS.md
           test -s public/AGENTS.md
           test -s public/Goat_Ride_Adventure/AGENTS.md
+          test -s .github/AGENTS.md
+          test -s .github/.integrity.json
+          test -s .github/workflows/AGENTS.md
+          test -s .github/workflows/.integrity.json
+          test -s scripts/AGENTS.md
+          test -s scripts/.integrity.json
           test -s scripts/cpanel-deploy.sh
           sh -n scripts/cpanel-deploy.sh
+          test "$(find . -not -path './node_modules*' -name 'agents.md' | wc -l)" -eq 0
 
-      - name: Validate YAML syntax of .cpanel.yml and workflows
+      - name: Validate YAML syntax and anti-tamper invariants
         run: |
           set -euo pipefail
           npm install --no-save js-yaml >/dev/null 2>&1
@@ -58,6 +75,10 @@ jobs:
             const content = fs.readFileSync(target, 'utf8');
             if (!content.trim()) {
               console.error(`EMPTY_OR_ZEROED_FILE: ${target}`);
+              process.exit(1);
+            }
+            if (content.includes('\r')) {
+              console.error(`CRLF_LINE_ENDINGS_FORBIDDEN: ${target}`);
               process.exit(1);
             }
             if (content.includes('\t')) {
@@ -97,5 +118,18 @@ jobs:
             console.error('MISSING_CPANEL_DEPLOY_SCRIPT_INVOCATION');
             process.exit(1);
           }
-          console.log('CPANEL_SCHEMA_AND_PATHS_VERIFIED');
+
+          const deployWorkflow = yaml.load(fs.readFileSync('.github/workflows/build-and-deploy.yml', 'utf8'));
+          const requiredJobs = ['validate-and-build', 'publish-production-branch', 'deploy-cpanel-ssh'];
+          for (const jobName of requiredJobs) {
+            if (!deployWorkflow?.jobs?.[jobName]) {
+              console.error(`TAMPERED_OR_MISSING_WORKFLOW_JOB: ${jobName}`);
+              process.exit(1);
+            }
+          }
+          if (deployWorkflow?.permissions?.contents !== 'write') {
+            console.error('MISSING_WORKFLOW_CONTENTS_WRITE_PERMISSION');
+            process.exit(1);
+          }
+          console.log('CPANEL_AND_WORKFLOW_TAMPER_GUARDS_VERIFIED');
           JS

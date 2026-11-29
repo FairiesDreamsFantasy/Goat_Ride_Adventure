@@ -41,7 +41,7 @@ has_verified_bundle() {
   grep -q "./Assets/JS/index.js" "$dir/index.html" &&
   grep -q "./Assets/CSS/style.css" "$dir/index.html" &&
   grep -q "<title>Goat Ride Adventure</title>" "$dir/index.html" &&
-  grep -q '<meta name="keywords" content="Goat, Ride, Adventure">' "$dir/index.html" &&
+  grep -Eq '<meta[^>]*name="keywords"[^>]*content="Goat, Ride, Adventure"' "$dir/index.html" &&
   ! grep -q 'name="keywords"' "$dir/Assets/index.html" &&
   ! grep -q 'name="keywords"' "$dir/Assets/JS/index.html" &&
   ! grep -q 'name="keywords"' "$dir/Assets/CSS/index.html"
@@ -65,7 +65,7 @@ elif [ -f "$REPOPATH/package.json" ] && command -v npm >/dev/null 2>&1; then
   (
     cd "$REPOPATH"
     if [ -f package-lock.json ]; then
-      npm ci --prefer-offline || npm install --no-package-lock --no-audit --no-fund
+      npm ci --prefer-offline || npm ci --ignore-scripts --prefer-offline || npm install --no-package-lock --no-audit --no-fund
     else
       npm install --no-package-lock --no-audit --no-fund
     fi
@@ -91,9 +91,14 @@ if command -v rsync >/dev/null 2>&1; then
     "$SRC/Assets/" "$DEPLOYPATH/Assets/"
   rsync -a "$SRC/index.html" "$DEPLOYPATH/index.html"
 else
+  STAGE_ASSETS="$DEPLOYPATH/.Assets.staging.$$"
+  STAGE_HTML="$DEPLOYPATH/.index.html.staging.$$"
+  rm -rf "$STAGE_ASSETS" "$STAGE_HTML"
+  cp -af "$SRC/Assets" "$STAGE_ASSETS"
+  cp -af "$SRC/index.html" "$STAGE_HTML"
   rm -rf "$DEPLOYPATH/Assets"
-  cp -af "$SRC/Assets" "$DEPLOYPATH/Assets"
-  cp -af "$SRC/index.html" "$DEPLOYPATH/index.html"
+  mv "$STAGE_ASSETS" "$DEPLOYPATH/Assets"
+  mv -f "$STAGE_HTML" "$DEPLOYPATH/index.html"
 fi
 
 if [ -s "$REPOPATH/README.md" ]; then
@@ -103,3 +108,5 @@ elif [ -s "README.md" ]; then
 fi
 
 has_verified_bundle "$DEPLOYPATH"
+echo "CPANEL_DEPLOY_VERIFIED_SOURCE=$SRC"
+echo "CPANEL_DEPLOY_TARGET=$DEPLOYPATH"
