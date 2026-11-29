@@ -4,8 +4,14 @@ set -eu
 REPOPATH="${1:-/home/fairiesd/repositories/Goat_Ride_Adventure}"
 DEPLOYPATH="${2:-/home/fairiesd/public_html/Arcade/Goat_Ride_Adventure}"
 
-# Include common cPanel NodeJS/nvm paths if Node is installed outside default shell PATH
-for candidate in /opt/cpanel/ea-nodejs*/bin "$HOME"/nodevenv/*/*/bin /usr/local/bin; do
+# Include common cPanel / CloudLinux NodeJS / nvm paths if Node is installed outside default shell PATH
+for candidate in \
+  /opt/cpanel/ea-nodejs*/bin \
+  /opt/alt/alt-nodejs*/root/usr/bin \
+  "$HOME"/nodevenv/*/*/bin \
+  "$HOME"/.nvm/versions/node/*/bin \
+  "$HOME"/.volta/bin \
+  /usr/local/bin; do
   if [ -d "$candidate" ]; then
     PATH="$candidate:$PATH"
   fi
