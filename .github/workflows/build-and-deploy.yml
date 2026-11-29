@@ -60,16 +60,22 @@ jobs:
           test -d dist/Assets
           test -s dist/Assets/index.html
           test -s dist/Assets/JS/index.js
+          test -s dist/Assets/JS/vendor.js
           test -s dist/Assets/JS/index.html
           test -s dist/Assets/CSS/style.css
           test -s dist/Assets/CSS/index.html
+          test "$(wc -c < dist/index.html)" -ge 500
+          test "$(wc -c < dist/Assets/JS/index.js)" -ge 100000
+          test "$(wc -c < dist/Assets/JS/vendor.js)" -ge 50000
+          test "$(wc -c < dist/Assets/CSS/style.css)" -ge 10000
           test ! -e dist/agents.md
           test ! -e dist/AGENTS.md
           test ! -e dist/assets/aistudio
-          grep -q "Assets/JS/index.js" dist/index.html
+          grep -q "./Assets/JS/index.js" dist/index.html
+          grep -q "./Assets/CSS/style.css" dist/index.html
           grep -q "<title>Goat Ride Adventure</title>" dist/index.html
           grep -q 'content="Goat, Ride, Adventure"' dist/index.html
-          echo "Verified non-empty dist/ bundle successfully."
+          echo "Verified non-stub dist/ bundle successfully."
 
       - name: Upload verified production bundle artifact
         uses: actions/upload-artifact@v4
@@ -106,9 +112,11 @@ jobs:
           test -s dist/index.html
           test -s dist/Assets/index.html
           test -s dist/Assets/JS/index.js
+          test -s dist/Assets/JS/vendor.js
           test -s dist/Assets/JS/index.html
           test -s dist/Assets/CSS/style.css
           test -s dist/Assets/CSS/index.html
+          test "$(wc -c < dist/Assets/JS/index.js)" -ge 100000
 
       - name: Publish atomic production-build branch for cPanel Git pull
         run: |
@@ -139,9 +147,11 @@ jobs:
           test -s index.html
           test -s Assets/index.html
           test -s Assets/JS/index.js
+          test -s Assets/JS/vendor.js
           test -s Assets/JS/index.html
           test -s Assets/CSS/style.css
           test -s Assets/CSS/index.html
+          test "$(wc -c < Assets/JS/index.js)" -ge 100000
           test -s .cpanel.yml
           test -s scripts/cpanel-deploy.sh
           test ! -e agents.md
@@ -189,9 +199,11 @@ jobs:
           test -s dist/index.html
           test -s dist/Assets/index.html
           test -s dist/Assets/JS/index.js
+          test -s dist/Assets/JS/vendor.js
           test -s dist/Assets/JS/index.html
           test -s dist/Assets/CSS/style.css
           test -s dist/Assets/CSS/index.html
+          test "$(wc -c < dist/Assets/JS/index.js)" -ge 100000
 
           SSH_PORT="${CPANEL_SSH_PORT:-22}"
           mkdir -p ~/.ssh
@@ -202,13 +214,13 @@ jobs:
 
           STAGE_DIR="${CPANEL_REPO_PATH}/.staging_dist"
           ssh -i ~/.ssh/cpanel_deploy_key -p "$SSH_PORT" "${CPANEL_SSH_USER}@${CPANEL_SSH_HOST}" \
-            "mkdir -p '${STAGE_DIR}' '${CPANEL_DEPLOY_PATH}'"
+            "mkdir -p '${STAGE_DIR}' '${CPANEL_DEPLOY_PATH}' '${CPANEL_DEPLOY_PATH}/Assets'"
 
           rsync -az --delete \
             -e "ssh -i ~/.ssh/cpanel_deploy_key -p ${SSH_PORT}" \
             dist/ "${CPANEL_SSH_USER}@${CPANEL_SSH_HOST}:${STAGE_DIR}/"
 
           ssh -i ~/.ssh/cpanel_deploy_key -p "$SSH_PORT" "${CPANEL_SSH_USER}@${CPANEL_SSH_HOST}" \
-            "test -s '${STAGE_DIR}/index.html' && test -s '${STAGE_DIR}/Assets/index.html' && test -s '${STAGE_DIR}/Assets/JS/index.js' && test -s '${STAGE_DIR}/Assets/JS/index.html' && test -s '${STAGE_DIR}/Assets/CSS/style.css' && test -s '${STAGE_DIR}/Assets/CSS/index.html' && rsync -a --exclude='.htaccess' --exclude='.well-known/' --exclude='cgi-bin/' '${STAGE_DIR}/' '${CPANEL_DEPLOY_PATH}/' && test -s '${CPANEL_DEPLOY_PATH}/index.html'"
+            "test -s '${STAGE_DIR}/index.html' && test -s '${STAGE_DIR}/Assets/index.html' && test -s '${STAGE_DIR}/Assets/JS/index.js' && test -s '${STAGE_DIR}/Assets/JS/vendor.js' && test -s '${STAGE_DIR}/Assets/JS/index.html' && test -s '${STAGE_DIR}/Assets/CSS/style.css' && test -s '${STAGE_DIR}/Assets/CSS/index.html' && rsync -a --delete '${STAGE_DIR}/Assets/' '${CPANEL_DEPLOY_PATH}/Assets/' && rsync -a '${STAGE_DIR}/index.html' '${CPANEL_DEPLOY_PATH}/index.html' && test -s '${CPANEL_DEPLOY_PATH}/index.html'"
 
           rm -f ~/.ssh/cpanel_deploy_key

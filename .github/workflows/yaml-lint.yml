@@ -21,6 +21,11 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
       - name: Validate cPanel script and AGENTS anti-zeroing shields
         run: |
           set -euo pipefail
@@ -33,47 +38,64 @@ jobs:
       - name: Validate YAML syntax of .cpanel.yml and workflows
         run: |
           set -euo pipefail
-          python3 - <<'PY'
-          import pathlib
-          import sys
-          import yaml
+          npm install --no-save js-yaml >/dev/null 2>&1
+          node - <<'JS'
+          const fs = require('fs');
+          const path = require('path');
+          const yaml = require('js-yaml');
 
-          targets = [pathlib.Path('.cpanel.yml')] + sorted(pathlib.Path('.github/workflows').glob('*.y*ml'))
-          for path in targets:
-              if not path.is_file():
-                  print(f"MISSING_FILE: {path}", file=sys.stderr)
-                  sys.exit(1)
-              content = path.read_text(encoding='utf-8')
-              if not content.strip():
-                  print(f"EMPTY_OR_ZEROED_FILE: {path}", file=sys.stderr)
-                  sys.exit(1)
-              if '\t' in content:
-                  print(f"TAB_INDENTATION_FORBIDDEN: {path}", file=sys.stderr)
-                  sys.exit(1)
-              parsed = yaml.safe_load(content)
-              if not isinstance(parsed, dict):
-                  print(f"INVALID_TOP_LEVEL_MAPPING: {path}", file=sys.stderr)
-                  sys.exit(1)
-              print(f"YAML_VALID: {path}")
+          const workflowFiles = fs.readdirSync('.github/workflows')
+            .filter((f) => f.endsWith('.yml') || f.endsWith('.yaml'))
+            .sort()
+            .map((f) => path.join('.github/workflows', f));
+          const targets = ['.cpanel.yml', ...workflowFiles];
 
-          cpanel = yaml.safe_load(pathlib.Path('.cpanel.yml').read_text(encoding='utf-8'))
-          tasks = cpanel.get('deployment', {}).get('tasks')
-          if not isinstance(tasks, list) or len(tasks) == 0:
-              print("INVALID_CPANEL_SCHEMA: missing deployment.tasks list", file=sys.stderr)
-              sys.exit(1)
-          for task in tasks:
-              if ": " in str(task):
-                  print(f"UNSAFE_SYCK_COLON_IN_TASK: {task}", file=sys.stderr)
-                  sys.exit(1)
-          joined = "\n".join(str(t) for t in tasks)
-          if "/home/fairiesd/public_html/Arcade/Goat_Ride_Adventure" not in joined:
-              print("INVALID_CPANEL_DEPLOYPATH", file=sys.stderr)
-              sys.exit(1)
-          if "/home/fairiesd/repositories/Goat_Ride_Adventure" not in joined:
-              print("INVALID_CPANEL_REPOPATH", file=sys.stderr)
-              sys.exit(1)
-          if "scripts/cpanel-deploy.sh" not in joined:
-              print("MISSING_CPANEL_DEPLOY_SCRIPT_INVOCATION", file=sys.stderr)
-              sys.exit(1)
-          print("CPANEL_SCHEMA_AND_PATHS_VERIFIED")
-          PY
+          for (const target of targets) {
+            if (!fs.existsSync(target)) {
+              console.error(`MISSING_FILE: ${target}`);
+              process.exit(1);
+            }
+            const content = fs.readFileSync(target, 'utf8');
+            if (!content.trim()) {
+              console.error(`EMPTY_OR_ZEROED_FILE: ${target}`);
+              process.exit(1);
+            }
+            if (content.includes('\t')) {
+              console.error(`TAB_INDENTATION_FORBIDDEN: ${target}`);
+              process.exit(1);
+            }
+            const parsed = yaml.load(content);
+            if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+              console.error(`INVALID_TOP_LEVEL_MAPPING: ${target}`);
+              process.exit(1);
+            }
+            console.log(`YAML_VALID: ${target}`);
+          }
+
+          const cpanel = yaml.load(fs.readFileSync('.cpanel.yml', 'utf8'));
+          const tasks = cpanel?.deployment?.tasks;
+          if (!Array.isArray(tasks) || tasks.length === 0) {
+            console.error('INVALID_CPANEL_SCHEMA: missing deployment.tasks list');
+            process.exit(1);
+          }
+          for (const task of tasks) {
+            if (String(task).includes(': ')) {
+              console.error(`UNSAFE_SYCK_COLON_IN_TASK: ${task}`);
+              process.exit(1);
+            }
+          }
+          const joined = tasks.map(String).join('\n');
+          if (!joined.includes('export DEPLOYPATH=/home/fairiesd/public_html/Arcade/Goat_Ride_Adventure')) {
+            console.error('MISSING_OR_INVALID_CPANEL_DEPLOYPATH');
+            process.exit(1);
+          }
+          if (!joined.includes('export REPOPATH=/home/fairiesd/repositories/Goat_Ride_Adventure')) {
+            console.error('MISSING_OR_INVALID_CPANEL_REPOPATH');
+            process.exit(1);
+          }
+          if (!joined.includes('scripts/cpanel-deploy.sh')) {
+            console.error('MISSING_CPANEL_DEPLOY_SCRIPT_INVOCATION');
+            process.exit(1);
+          }
+          console.log('CPANEL_SCHEMA_AND_PATHS_VERIFIED');
+          JS
