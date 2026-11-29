@@ -18,50 +18,54 @@ for candidate in \
 done
 export PATH
 
+file_bytes() {
+  wc -c < "$1" | tr -d '[:space:]'
+}
+
 has_verified_bundle() {
   dir="$1"
   [ -s "$dir/index.html" ] &&
   [ -s "$dir/Assets/index.html" ] &&
   [ -s "$dir/Assets/JS/index.js" ] &&
+  [ -s "$dir/Assets/JS/vendor.js" ] &&
   [ -s "$dir/Assets/JS/index.html" ] &&
   [ -s "$dir/Assets/CSS/style.css" ] &&
   [ -s "$dir/Assets/CSS/index.html" ] &&
-  grep -q "Assets/JS/index.js" "$dir/index.html" &&
+  [ "$(file_bytes "$dir/index.html")" -ge 500 ] &&
+  [ "$(file_bytes "$dir/Assets/index.html")" -ge 200 ] &&
+  [ "$(file_bytes "$dir/Assets/JS/index.js")" -ge 100000 ] &&
+  [ "$(file_bytes "$dir/Assets/JS/vendor.js")" -ge 50000 ] &&
+  [ "$(file_bytes "$dir/Assets/JS/index.html")" -ge 200 ] &&
+  [ "$(file_bytes "$dir/Assets/CSS/style.css")" -ge 10000 ] &&
+  [ "$(file_bytes "$dir/Assets/CSS/index.html")" -ge 200 ] &&
+  grep -q "./Assets/JS/index.js" "$dir/index.html" &&
+  grep -q "./Assets/CSS/style.css" "$dir/index.html" &&
   grep -q "<title>Goat Ride Adventure</title>" "$dir/index.html" &&
   grep -q 'content="Goat, Ride, Adventure"' "$dir/index.html"
 }
 
 SRC=""
+CWD_DIR="$(pwd)"
 if has_verified_bundle "$REPOPATH/dist"; then
   SRC="$REPOPATH/dist"
 elif has_verified_bundle "$REPOPATH"; then
   SRC="$REPOPATH"
-elif has_verified_bundle "./dist"; then
+elif [ "$REPOPATH" = "$CWD_DIR" ] && has_verified_bundle "./dist"; then
   SRC="./dist"
-elif has_verified_bundle "."; then
+elif [ "$REPOPATH" = "$CWD_DIR" ] && has_verified_bundle "."; then
   SRC="."
 elif [ -f "$REPOPATH/package.json" ] && command -v npm >/dev/null 2>&1; then
   (
     cd "$REPOPATH"
     if [ -f package-lock.json ]; then
-      npm ci --prefer-offline || npm install --no-audit --no-fund
+      npm ci --prefer-offline || npm install --no-package-lock --no-audit --no-fund
     else
-      npm install --no-audit --no-fund
+      npm install --no-package-lock --no-audit --no-fund
     fi
     npm run build
   )
   if has_verified_bundle "$REPOPATH/dist"; then
     SRC="$REPOPATH/dist"
-  fi
-elif [ -f "package.json" ] && command -v npm >/dev/null 2>&1; then
-  if [ -f package-lock.json ]; then
-    npm ci --prefer-offline || npm install --no-audit --no-fund
-  else
-    npm install --no-audit --no-fund
-  fi
-  npm run build
-  if has_verified_bundle "./dist"; then
-    SRC="./dist"
   fi
 fi
 
@@ -70,25 +74,15 @@ if [ -z "$SRC" ] || ! has_verified_bundle "$SRC"; then
   exit 1
 fi
 
-/bin/mkdir -p "$DEPLOYPATH"
+/bin/mkdir -p "$DEPLOYPATH" "$DEPLOYPATH/Assets"
 
 if command -v rsync >/dev/null 2>&1; then
-  rsync -a \
-    --exclude=".git/" \
-    --exclude=".github/" \
-    --exclude=".cpanel.yml" \
-    --exclude=".htaccess" \
-    --exclude=".well-known/" \
-    --exclude="cgi-bin/" \
-    --exclude="scripts/" \
-    --exclude="dist/" \
-    --exclude="src/" \
-    --exclude="public/" \
-    --exclude="node_modules/" \
+  rsync -a --delete \
     --exclude="agents.md" \
     --exclude="AGENTS.md" \
     --exclude=".integrity.json" \
-    "$SRC/index.html" "$SRC/Assets" "$DEPLOYPATH/"
+    "$SRC/Assets/" "$DEPLOYPATH/Assets/"
+  rsync -a "$SRC/index.html" "$DEPLOYPATH/index.html"
 else
   rm -rf "$DEPLOYPATH/Assets"
   cp -af "$SRC/Assets" "$DEPLOYPATH/Assets"
@@ -101,10 +95,4 @@ elif [ -s "README.md" ]; then
   cp -af "README.md" "$DEPLOYPATH/README.md"
 fi
 
-test -s "$DEPLOYPATH/index.html"
-test -s "$DEPLOYPATH/Assets/index.html"
-test -s "$DEPLOYPATH/Assets/JS/index.js"
-test -s "$DEPLOYPATH/Assets/JS/index.html"
-test -s "$DEPLOYPATH/Assets/CSS/style.css"
-test -s "$DEPLOYPATH/Assets/CSS/index.html"
-grep -q "Assets/JS/index.js" "$DEPLOYPATH/index.html"
+has_verified_bundle "$DEPLOYPATH"
