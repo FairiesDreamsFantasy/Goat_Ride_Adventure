@@ -51,6 +51,15 @@ function goatBundleStructurePlugin(): Plugin {
           fs.rmSync(copiedShieldPath, { force: true });
         }
       }
+
+      const copiedAiStudioDir = path.resolve(__dirname, resolvedOutDir, 'assets', 'aistudio');
+      if (fs.existsSync(copiedAiStudioDir)) {
+        fs.rmSync(copiedAiStudioDir, { recursive: true, force: true });
+        const copiedAssetsLowerDir = path.resolve(__dirname, resolvedOutDir, 'assets');
+        if (fs.existsSync(copiedAssetsLowerDir) && fs.readdirSync(copiedAssetsLowerDir).length === 0) {
+          fs.rmdirSync(copiedAssetsLowerDir);
+        }
+      }
     },
   };
 }
