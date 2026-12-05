@@ -1,7 +1,7 @@
 /**
  * System/Maintenance/Version/General/index.tsx
  * Canonical Semantic Versioning Engine & Schema Compatibility Matrix
- * Synced to Goat Ride Adventure Version 1.0.6.
+ * Synced to Goat Ride Adventure Version 1.0.7.
  */
 
 export type ReleaseChannel = 'production' | 'staging' | 'development';
@@ -32,10 +32,10 @@ export interface SystemVersionManifest {
 
 export const SYSTEM_VERSION_MANIFEST: SystemVersionManifest = {
   appTitle: 'Goat Ride Adventure',
-  appVersion: '1.0.6',
+  appVersion: '1.0.7',
   channel: 'production',
   minCompatibleVersion: '1.0.0',
-  protocolRevision: 6,
+  protocolRevision: 7,
   schemaBounds: {
     maxLevels: 400,
     totalLanes: 8,

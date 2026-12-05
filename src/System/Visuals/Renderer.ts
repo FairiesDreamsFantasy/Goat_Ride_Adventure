@@ -10,8 +10,8 @@ import {
 } from '../Logic/types';
 import { resolveGoatVisualRenderer } from '../../Characters/GoatDispatcher';
 import { resolveGoatHexPalette } from '../../Characters/Goats/Snowy/GoatVisuals';
-import { calculateOpponentAnimationPose } from '../AI/In-Game/Animations';
-import { calculateRiderDynamicLean, RIDER_PROFILES } from '../AI/In-Game/Category/Rider';
+import { calculateOpponentAnimationPose, evaluateBiometricGoatGait } from '../AI/In-Game/Animations';
+import { calculateRiderDynamicLean, resolveRiderBiometricProfile } from '../AI/In-Game/Category/Rider';
 import {
   MONOCHROME_PROFILES,
   PIXELATION_PROFILES,
@@ -93,6 +93,22 @@ function resolveRiderAttireHex(attireSummer: string): string {
   return '#EC4899';
 }
 
+function computeVisualGaitMotion(player: PlayerState, frameCount: number, amplitudePx: number) {
+  const phaseRad =
+    typeof player.gaitPhase === 'number' && Number.isFinite(player.gaitPhase)
+      ? player.gaitPhase * Math.PI * 2
+      : frameCount * Math.max(0.05, player.speed * 0.1);
+  const gaitEval = evaluateBiometricGoatGait(player.characteristics, player.speed, player.rider);
+  const airAttenuation = player.isJumping ? 0.25 : 1.0;
+  const speedNorm = Math.min(1.4, player.speed / 3.5);
+  const headBob =
+    Math.sin(phaseRad) * amplitudePx * gaitEval.headBobAmplitudeMultiplier * speedNorm * airAttenuation;
+  const bodySway =
+    Math.cos(phaseRad * 0.5) * (amplitudePx * 0.62) * gaitEval.headBobAmplitudeMultiplier * speedNorm * airAttenuation;
+  const legSwing = Math.sin(phaseRad) * gaitEval.legSwingRadians * 2.2 * (player.speed > 0.02 ? airAttenuation : 0);
+  return { headBob, bodySway, legSwing };
+}
+
 function drawRiderOverlay(
   ctx: CanvasRenderingContext2D,
   rider: RiderCharacter,
@@ -102,7 +118,8 @@ function drawRiderOverlay(
   h: number
 ) {
   const dwarfScale = rider.isDwarf ? 0.78 : 1.0;
-  const leanDeg = calculateRiderDynamicLean(player.rotation * 12, 0, RIDER_PROFILES.jockey_standard);
+  const riderProfile = resolveRiderBiometricProfile(rider);
+  const leanDeg = calculateRiderDynamicLean(player.rotation * 12, 0, riderProfile);
   const leanRad = (leanDeg * Math.PI) / 180;
 
   ctx.save();
@@ -339,9 +356,7 @@ export function renderFrame(
     ctx.save();
     ctx.translate(w / 2, pY);
 
-    const bobFreq = frameCount * (player.speed * 0.1);
-    const headBob = Math.sin(bobFreq) * (player.speed * 1.5);
-    const bodySway = Math.cos(bobFreq * 0.5) * (player.speed * 1.0);
+    const { headBob, bodySway, legSwing } = computeVisualGaitMotion(player, frameCount, 5.5);
 
     const pScale = 30 * (player.characteristics.size === 'small' ? 0.75 : (player.characteristics.size === 'largest' || player.characteristics.size === 'giant') ? 1.4 : 1.1);
     const goatPalette = resolveGoatHexPalette(player.characteristics);
@@ -352,7 +367,7 @@ export function renderFrame(
     ctx.ellipse(0, bodySway, pScale * 0.6, pScale * 0.35, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    const pLegOffset = Math.sin(frameCount * 0.2) * (pScale * 0.25);
+    const pLegOffset = legSwing * (pScale * 0.35);
     ctx.strokeStyle = bodyColor;
     ctx.lineWidth = Math.max(2, pScale * 0.08);
     ctx.beginPath();
@@ -534,9 +549,7 @@ export function renderFrame(
     });
 
     ctx.save();
-    const bobFreq = frameCount * (player.speed * 0.1);
-    const headBob = Math.sin(bobFreq) * (player.speed * 4);
-    const bodySway = Math.cos(bobFreq * 0.5) * (player.speed * 2.5);
+    const { headBob, bodySway } = computeVisualGaitMotion(player, frameCount, 14.0);
     ctx.translate(w / 2 + bodySway, h - 160 + headBob);
     ctx.rotate(-player.rotation * 1.5 + bodySway * 0.02);
 
@@ -905,9 +918,7 @@ export function renderFrame(
   ctx.restore();
 
   // Draw Player Goat (POV vs Rider camera offset)
-  const bobFreq = frameCount * (player.speed * 0.1);
-  const headBob = Math.sin(bobFreq) * (player.speed * 5);
-  const bodySway = Math.cos(bobFreq * 0.5) * (player.speed * 3);
+  const { headBob, bodySway } = computeVisualGaitMotion(player, frameCount, 17.5);
 
   const isRiderViewActive = viewMode === 'Rider' && !!(options.rider && options.rider.hasRiderView);
   const viewScaleModifier = isRiderViewActive ? 0.82 : 1.0;

@@ -130,6 +130,9 @@ export interface PlayerState {
   selectedRider?: RiderCharacter;
   rider?: RiderCharacter;
   lastGallopTime?: number;
+  gaitPhase?: number;
+  gaitState?: 'rest' | 'walk' | 'trot' | 'canter' | 'gallop';
+  strideFrequencyHz?: number;
 }
 
 export interface Obstacle {
@@ -176,4 +179,5 @@ export interface ComputerOpponent {
   stumbleTimer?: number;
   isDrafting?: boolean;
   isOvertaking?: boolean;
+  gaitPhase?: number;
 }

@@ -3,6 +3,15 @@
  * Scientific gait oscillation, equine-inspired dual-thump timing, and stumble recovery dynamics.
  */
 
+import {
+  computeBiometricGaitKinematics,
+  computeBiometricGaitFrequencies,
+  computeGoatBiometricModel,
+  type BiometricGaitKinematics,
+  type GoatBiometricSpecInput,
+  type RiderBiometricSpecInput
+} from '../../../../Engine/Science/Physics/General';
+
 export interface GoatGaitConfig {
   strideFrequency: number;
   dualThumpOffset: number;
@@ -50,15 +59,15 @@ export const GAIT_PROFILES: Record<string, GoatGaitConfig> = {
 };
 
 /**
- * Returns the gait configuration for a given size
+ * Returns the gait configuration for a given size (normalizing 'medium' -> 'standard').
  */
 export function getGaitProfile(size?: string): GoatGaitConfig {
-  if (!size) return GAIT_PROFILES.standard;
+  if (!size || size === 'medium') return GAIT_PROFILES.standard;
   return GAIT_PROFILES[size] || GAIT_PROFILES.standard;
 }
 
 /**
- * Calculates dual-thump hoof phases for equine-inspired gallop rhythm
+ * Calculates dual-thump hoof phases for equine/caprine-inspired gallop rhythm
  */
 export function calculateGallopPhases(
   frame: number,
@@ -78,6 +87,17 @@ export function calculateGallopPhases(
 }
 
 /**
+ * Computes biometric Froude-derived gait kinematics from goat dimensions, instantaneous speed, and rider payload.
+ */
+export function evaluateBiometricGoatGait(
+  goat: GoatBiometricSpecInput,
+  speedUnits: number,
+  rider?: RiderBiometricSpecInput | null
+): BiometricGaitKinematics {
+  return computeBiometricGaitKinematics(goat, speedUnits, rider);
+}
+
+/**
  * Damped harmonic oscillation for goat stumbling on obstacle impact
  */
 export function calculateStumbleWobble(stumbleTimer: number, maxTimer: number = 45): number {
@@ -93,5 +113,8 @@ export const GENERAL_DATA = {
   GAIT_PROFILES,
   getGaitProfile,
   calculateGallopPhases,
+  evaluateBiometricGoatGait,
+  computeBiometricGaitFrequencies,
+  computeGoatBiometricModel,
   calculateStumbleWobble
 };

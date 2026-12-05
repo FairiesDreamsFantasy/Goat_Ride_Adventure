@@ -164,4 +164,19 @@ export class WebAssemblyStabilizerKernel {
     const raw = safePhase + safeSpeed * safeCadenceInv * 16.6667;
     return Number.isFinite(raw) ? raw - Math.floor(raw) : 0;
   }
+
+  public advanceBiometricGaitPhase(phase: number, strideFrequencyHz: number, dtSec: number): number {
+    const safePhase = Number.isFinite(phase) ? phase - Math.floor(phase) : 0;
+    const safeFreq = Number.isFinite(strideFrequencyHz) ? Math.max(0, strideFrequencyHz) : 0;
+    const safeDt = Number.isFinite(dtSec) ? Math.max(0, Math.min(0.1, dtSec)) : 0;
+    if (safeFreq <= 0 || safeDt <= 0) {
+      return safePhase;
+    }
+
+    if (this.exports) {
+      return this.exports.advance_gait_phase(safePhase, safeFreq, safeDt);
+    }
+    const raw = safePhase + safeFreq * safeDt;
+    return Number.isFinite(raw) ? raw - Math.floor(raw) : 0;
+  }
 }

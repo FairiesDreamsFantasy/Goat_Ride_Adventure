@@ -17,7 +17,7 @@ Goat Ride Adventure is an advanced, scientifically-grounded 3D riding simulation
   - `AI/In-Game/`: Registers 18 deterministic In-Game AI modules, 8-lane `DRIFT_GUARD_CONFIG`, goat size calibration, gait/breed/temperament lookups, and `verifyAiInGameRegistryIntegrity()`.
   - `Hardware_Virtualization/`: Registers `CPU`, `RAM`, `Video_Card`, `Sound_Card`, `GPU` descriptors, `createVirtualHardwareProfile()`, and `verifyHardwareVirtualizationRegistry()`.
 - `src/System/Maintenance/`:
-  - `Version/`: SemVer parsing/comparison (`1.0.6`), compatibility guards, and `SYSTEM_VERSION_MANIFEST`.
+  - `Version/`: SemVer parsing/comparison (`1.0.7`), compatibility guards, and `SYSTEM_VERSION_MANIFEST`.
   - `Updater/`: `Ping/` (RTT & jitter probes, exponential backoff), `Handshake/` (FNV-1a challenge/response & capability negotiation), `Validator/` (bundle size & relative-path manifest checks), and `runUpdaterPreflight()`.
   - `Engine/` & `General/`: `SystemMaintenanceEngine` diagnostic sweeps and `verifyMaintenanceSubsystem()` wired into `GameBootManager` POST.
 - `src/System/AI/In-Game/Category/Pseudorandom_Functions/`:
@@ -25,7 +25,7 @@ Goat Ride Adventure is an advanced, scientifically-grounded 3D riding simulation
   - `Opponents/General/index.tsx`: Opponent AI trait profile generator, rubber-banding speed modifier, and reaction jitter.
   - `Opponents/index.tsx`: Arcade decision engine filtering in-lane/adjacent obstacles, lane shifts, speed adjustments, and hurdle jumping.
 - `src/System/AI/In-Game/`:
-  - `index.tsx`: Exports `resolvePlayerGoatModifiers(size)` centralizing goat speed multipliers (`small: 1.2`, `medium: 1.0`, `large: 0.8`, `largest: 0.5`, `giant: 0.4`) and calibrated jump impulses.
+  - `index.tsx`: Exports `resolvePlayerGoatModifiers(size)` for size-tier registry compatibility plus `resolveBiometricGoatKinematics(characteristics, rider)` powered by `src/System/Engine/Science/Physics/General` (SI limb pendulum length, thoracic ellipsoid volume mass, allometric rider weight coupling, Froude locomotion scaling, `units/s` jump velocity, and $54.0\text{ u/s}^2$ world gravity).
   - `Category/Accessibility/Narrations/Places/index.tsx`: Houses all 25 biome procedural telemetry seeds (`BIOME_SEEDS`) driven by `PLACES_ARRAY` and acoustics data, plus `generateLevelWelcomeMessage()` and `generateEnvironmentNarration()`.
   - `Category/Accessibility/Narrations/index.tsx`: Centralizes `generateOpponentScanSummary()`, `generatePointGainAnnouncement()`, `generatePositionNarration()`, `generateHudNarration()`, `generateGoatInfoNarration()`, and `generateRiderDescriptionNarration()`.
   - `Category/Accessibility/index.tsx`: Exposes `accessibilityEngine` delegating all welcome, biome, position, HUD, goat, rider, and opponent scan narrations.
@@ -52,12 +52,12 @@ Goat Ride Adventure is an advanced, scientifically-grounded 3D riding simulation
   - `BGM/Original_Procedural_Track/`: Dedicated folder restoring GitHub `main` pure procedural ambient track behavior (default — eliminates overlapping ascending arpeggio tones).
   - `BGM/Biome_Scale_Synth_Track/`: Dedicated folder preserving the optional stepped biome scale synth track wired to `Category/Sound/BGM`.
   - `BGM/BGMManager.ts`: Coordinates dedicated BGM track folders without hardcoded note tables.
-  - `SFX/SFXManager.ts`: Default master volume `0.95` (95%), multi-frequency vocal cord bleats, Sabine acoustics reverb, dual-thump gallop timing (`GallopAcoustics`), countdown ticks, and obstacle panning.
+  - `SFX/SFXManager.ts`: Default master volume `0.95` (95%), multi-frequency vocal cord bleats, Sabine + surface-impedance clop filtering (`hardness`, `grainHz`, `porosity`), biometric Froude dual-thump gallop timing (`calculateBiometricGallopRhythm` with `[24, 180] Hz` pitch range & `[42, 420] ms` dual offset), kinetic landing thumps (`playLandingClop`), countdown ticks, and obstacle panning.
   - `TTS/TTSService.ts`: Screen reader speech synthesis with generation guard, `onCancel` lifecycle hook, and safe cancellation.
 - `src/System/Visuals/`:
-  - `Renderer.ts`: Canvas projection engine with relative curved track alignment, POV vs Rider view rendering, all 18 goat visual palettes, `VisualPreferences` support (`2-D`, `3-D`, `2-D/3-D Mix`, `Simulated 3-D`, `Polygons`, `Pixelations` [Full Color default + `Dot Matrix`], `Full Color`, `Grayscale`, `Monochrome` phosphor profiles, `High Contrast`), 25 biome color palettes, and 3-second countdown overlay.
+  - `Renderer.ts`: Canvas projection engine with relative curved track alignment, monotonic `player.gaitPhase` head/body/leg kinematics (`computeVisualGaitMotion`), dynamic rider lean via `resolveRiderBiometricProfile(rider)`, POV vs Rider view rendering, all 18 goat visual palettes, `VisualPreferences` support (`2-D`, `3-D`, `2-D/3-D Mix`, `Simulated 3-D`, `Polygons`, `Pixelations` [Full Color default + `Dot Matrix`], `Full Color`, `Grayscale`, `Monochrome` phosphor profiles, `High Contrast`), 25 biome color palettes, and 3-second countdown overlay.
 - `src/System/Logic/`:
-  - `useGameEngine.ts`: Central game state machine, React StrictMode-safe level intro & 6.5s welcome watchdog, paced 3-second countdown, immediate arrow-key lane steering, AI obstacle detection & ambient harmonics, Standard & Secondary multi-tap key bindings, and `IndexedDBStore` persistence.
+  - `useGameEngine.ts`: Delta-t normalized physics engine (`dtSec`, `dtFrames60`), 120 ms jump input latch buffering, WebAssembly-integrated monotonic gait phase ($\Delta\phi = f_{\text{stride}} \cdot \Delta t$) driving synchronized visual bob & hoofbeat cycles, React StrictMode-safe level intro & 6.5s welcome watchdog, paced 3-second countdown, immediate arrow-key lane steering, AI obstacle detection & ambient harmonics, Standard & Secondary multi-tap key bindings, and `IndexedDBStore` persistence.
 
 ## Controls & Menu Bar Architecture
 - **Menu Bar (`PlayAreaView.tsx` above `.HUD_Bar`):** Organized into three top-level menus + Exit:
@@ -68,7 +68,7 @@ Goat Ride Adventure is an advanced, scientifically-grounded 3D riding simulation
 - **Secondary Layout:** `u-u` Place Info, `u-u-u` Position Info, `j` Bleat (`s` brakes only), shared `r` / `Shift+R`, `[` / `]`, `3`, `o`, `v`, `Shift+7`, `Escape`.
 
 ## View Layouts & Scrollbar Support
-- **Landing Page (`src/System/components/LandingPage.tsx`):** Version `1.0.6`, supports scroll bars (`overflow-y-auto`), uses relative `./` header links, and removes footer download links.
+- **Landing Page (`src/System/components/LandingPage.tsx`):** Version `1.0.7`, supports scroll bars (`overflow-y-auto`), uses relative `./` header links, and removes footer download links.
 - **Rider Selection (`src/System/components/RiderSelectionScreen.tsx`):** 37 riders (36 unique named characters + Generic POV). Supports scroll bars (`overflow-y-auto`).
 - **Goat Selection (`src/System/UI/Goat_Selection/GoatSelectionScreen.tsx`):** 16 base + 2 unlockable goats. Supports scroll bars (`overflow-y-auto`).
 - **Interstitial Ad (`src/System/components/InterstitialAd.tsx`):** Portal-mounted centered modal governed by `computeInterstitialViewportGeometry()` and `computeInterstitialProgress()` (`grid place-items-center` inside `100dvh`, symmetric outer gutters, monotonic progress bar, scroll lock, Tab focus trap, Escape dismissal), quiet for screen readers (zero TTS / zero `aria-live`), restoring focus to `#game-container` on close.

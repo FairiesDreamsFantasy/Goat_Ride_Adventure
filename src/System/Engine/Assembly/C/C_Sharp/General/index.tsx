@@ -164,7 +164,7 @@ export class CSharpManagedStateSanitizer {
     const y = checkAndClamp(input.y, 0, 0, 200);
     const z = checkAndClamp(input.z, 0, 0, Number.MAX_SAFE_INTEGER);
     const vx = checkAndClamp(input.vx, 0, -250, 250);
-    const vy = checkAndClamp(input.vy, 0, -25, 25);
+    const vy = checkAndClamp(input.vy, 0, -80, 80);
     const vz = checkAndClamp(input.vz, 0, -250, 250);
     const speed = checkAndClamp(input.speed, 0, 0, speedCap);
     const targetSpeed = checkAndClamp(input.targetSpeed, 0, 0, speedCap);

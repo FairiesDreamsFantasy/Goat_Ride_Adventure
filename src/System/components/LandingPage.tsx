@@ -121,7 +121,7 @@ export default function LandingPage({ onStartGame }: LandingPageProps) {
               <p className="font-bold border-l-4 border-green-600 pl-4 py-2 bg-green-50">
                 Each goat is unique.
               </p>
-              <p className="text-sm font-bold opacity-50">Version 1.0.6</p>
+              <p className="text-sm font-bold opacity-50">Version 1.0.7</p>
             </div>
 
             <div className="flex flex-col gap-4">

@@ -154,6 +154,11 @@ export const renderSnowy = (
     ctx.stroke();
   }
 
+  // Head & Ears (independent articulation driven by biometric gait bobOffset while neck stays anchored)
+  const earBob = Math.max(-14, Math.min(14, bobOffset * 0.45));
+  ctx.save();
+  ctx.translate(0, earBob);
+
   // Head
   ctx.fillStyle = goatColor;
   ctx.beginPath();
@@ -207,4 +212,5 @@ export const renderSnowy = (
   ctx.arc(-30 * sizeScale, -210 * sizeScale, 8 * sizeScale, 0, Math.PI * 2);
   ctx.arc(30 * sizeScale, -210 * sizeScale, 8 * sizeScale, 0, Math.PI * 2);
   ctx.fill();
+  ctx.restore();
 };

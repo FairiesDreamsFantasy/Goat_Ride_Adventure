@@ -24,6 +24,7 @@ export {
   GAIT_PROFILES,
   getGaitProfile,
   calculateGallopPhases,
+  evaluateBiometricGoatGait,
   calculateStumbleWobble,
   calculateOpponentAnimationPose,
   calculateStumbleSpeedMultiplier,
@@ -42,6 +43,12 @@ export {
 } from './Category/Animal/Goat';
 export type { GoatKinematicSpec, GoatTemperamentSpec } from './Category/Animal/Goat';
 
+import type { GoatCharacteristics, RiderCharacter } from '../../Logic/types';
+import {
+  computeBiometricPlayerKinematics,
+  type BiometricPlayerKinematics
+} from '../../Engine/Science/Physics/General';
+
 export * from './Category/Rider';
 export * from './Category/Accessibility';
 export * from './Category/Visuals/Animations';
@@ -55,7 +62,7 @@ export interface PlayerGoatModifiers {
 }
 
 /**
- * Centralized goat kinematics calibration for player control (mirrors original size speeds cleanly).
+ * Centralized goat kinematics calibration for size-tier registry compatibility.
  */
 export function resolvePlayerGoatModifiers(size: string): PlayerGoatModifiers {
   let speed = 1.0;
@@ -86,4 +93,14 @@ export function resolvePlayerGoatModifiers(size: string): PlayerGoatModifiers {
     maxSpeed: Number((5 * speed).toFixed(2)),
     jumpEnergy
   };
+}
+
+/**
+ * Full biometric player kinematics derived from goat dimensions and mounted rider payload mass.
+ */
+export function resolveBiometricGoatKinematics(
+  characteristics: GoatCharacteristics,
+  rider?: RiderCharacter | null
+): BiometricPlayerKinematics {
+  return computeBiometricPlayerKinematics(characteristics, rider);
 }

@@ -283,7 +283,7 @@ export class RustEngineStabilizer {
       const nextY = repair(candidate.y, this.lastVerifiedSnapshot.y, 0, 200);
       const nextZ = repair(candidate.z, this.lastVerifiedSnapshot.z, 0, Number.MAX_SAFE_INTEGER);
       const nextVx = repair(candidate.vx, 0, -250, 250);
-      const nextVy = repair(candidate.vy, 0, -25, 25);
+      const nextVy = repair(candidate.vy, 0, -80, 80);
       const nextVz = repair(candidate.vz, 0, -250, 250);
       const nextSpeed = repair(candidate.speed, this.lastVerifiedSnapshot.speed, 0, speedUpper);
       const nextTargetSpeed = repair(candidate.targetSpeed, 0, 0, speedUpper);
@@ -362,7 +362,7 @@ export class RustEngineStabilizer {
     opp.x = check(opp.x, 0, -420, 420);
     opp.y = check(opp.y, 0, 0, 200);
     opp.z = check(opp.z, 0, -1000, Number.MAX_SAFE_INTEGER);
-    opp.vy = check(opp.vy ?? 0, 0, -25, 25);
+    opp.vy = check(opp.vy ?? 0, 0, -80, 80);
     opp.speed = check(opp.speed, 1.5, 0, Math.max(2, maxOpponentSpeed));
     return repairs;
   }

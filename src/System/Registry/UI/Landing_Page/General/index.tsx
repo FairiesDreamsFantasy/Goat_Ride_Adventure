@@ -1,6 +1,6 @@
 /**
  * System/Registry/UI/Landing_Page/General/index.tsx
- * Canonical UI Registry for the Landing Page Screen (Version 1.0.6)
+ * Canonical UI Registry for the Landing Page Screen (Version 1.0.7)
  *
  * Governs Landing Page screen metadata, scroll policy, portal/arcade navigation
  * invariants, Settings modal trigger policy, and production bundle asset rules.
@@ -17,7 +17,7 @@ export interface LandingPageNavigationLink {
 
 export interface LandingPageRegistrySpec {
   readonly screenId: 'landing';
-  readonly appVersion: '1.0.6';
+  readonly appVersion: '1.0.7';
   readonly title: 'Goat Ride Adventure';
   readonly scrollPolicy: 'overflow-y-auto';
   readonly rootRelativeHref: './';
@@ -44,7 +44,7 @@ export const LANDING_PAGE_NAVIGATION_LINKS: ReadonlyArray<LandingPageNavigationL
 
 export const LANDING_PAGE_REGISTRY: LandingPageRegistrySpec = {
   screenId: 'landing',
-  appVersion: '1.0.6',
+  appVersion: '1.0.7',
   title: 'Goat Ride Adventure',
   scrollPolicy: 'overflow-y-auto',
   rootRelativeHref: './',

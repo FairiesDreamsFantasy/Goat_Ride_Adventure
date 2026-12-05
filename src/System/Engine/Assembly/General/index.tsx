@@ -23,6 +23,8 @@ export interface AssemblyFrameInput {
   distance: number;
   maxSpeedCap: number;
   gaitIntervalMs: number;
+  strideFrequencyHz?: number;
+  dtSec?: number;
   timestampMs: number;
 }
 
@@ -136,7 +138,7 @@ export class AssemblyRuntimeGovernor {
         mutable.rotation = this.wasmKernel.clampScalarF64(cppClamped.rotation, -0.35, 0.35);
         mutable.y = this.wasmKernel.clampScalarF64(managed.y, 0, 200);
         mutable.z = managed.z;
-        mutable.vy = this.wasmKernel.clampScalarF64(managed.vy, -25, 25);
+        mutable.vy = this.wasmKernel.clampScalarF64(managed.vy, -80, 80);
         mutable.vz = managed.vz;
         mutable.speed = this.wasmKernel.clampScalarF64(managed.speed, 0, input.maxSpeedCap * 1.25);
         mutable.targetSpeed = this.wasmKernel.clampScalarF64(managed.targetSpeed, 0, input.maxSpeedCap * 1.25);
@@ -145,11 +147,19 @@ export class AssemblyRuntimeGovernor {
       (candidate) => Number.isFinite(candidate.x) && Number.isFinite(candidate.speed) && Number.isFinite(candidate.y)
     );
 
-    this.gaitPhase = this.wasmKernel.advanceGaitPhase(
-      this.gaitPhase,
-      guardState.speed,
-      input.gaitIntervalMs
-    );
+    if (typeof input.strideFrequencyHz === 'number' && typeof input.dtSec === 'number') {
+      this.gaitPhase = this.wasmKernel.advanceBiometricGaitPhase(
+        this.gaitPhase,
+        input.strideFrequencyHz,
+        input.dtSec
+      );
+    } else {
+      this.gaitPhase = this.wasmKernel.advanceGaitPhase(
+        this.gaitPhase,
+        guardState.speed,
+        input.gaitIntervalMs
+      );
+    }
     const laneIndex = this.wasmKernel.clampLaneIndex(Math.round(guardState.x / 100));
 
     this.arena.writeF64(this.arenaStateOffset, 0, guardState.x);

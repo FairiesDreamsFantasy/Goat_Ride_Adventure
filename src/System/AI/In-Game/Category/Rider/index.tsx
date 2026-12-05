@@ -4,6 +4,9 @@
  * biomechanical balance compensation, and aerodynamic posture.
  */
 
+import type { RiderCharacter } from '../../../../Logic/types';
+import { computeRiderBiometricModel } from '../../../../Engine/Science/Physics/General';
+
 export interface RiderBiomechanicalProfile {
   id: string;
   name: string;
@@ -49,6 +52,27 @@ export const RIDER_PROFILES: Record<string, RiderBiomechanicalProfile> = {
 };
 
 /**
+ * Computes a dynamic biomechanical profile from any RiderCharacter's stature and dwarf-stature body ratio.
+ */
+export function resolveRiderBiometricProfile(rider?: RiderCharacter | null): RiderBiomechanicalProfile {
+  if (!rider) {
+    return RIDER_PROFILES.jockey_standard;
+  }
+  const bio = computeRiderBiometricModel(rider);
+  const recoveryBase = Math.max(3.4, Math.min(6.2, 5.4 * Math.pow(52 / bio.massKg, 0.22)));
+  return {
+    id: rider.id || 'dynamic_rider',
+    name: rider.name || 'Rider',
+    massKg: bio.massKg,
+    centerOfGravityHeightM: bio.centerOfGravityHeightM,
+    aerodynamicDragCoefficient: Number((0.36 + bio.dragAreaM2 * 0.25).toFixed(3)),
+    balanceRecoveryHz: Number(recoveryBase.toFixed(2)),
+    leanAngleMaxDeg: Number((34 * Math.pow(52 / bio.massKg, 0.14)).toFixed(2)),
+    gripRetentionFactor: rider.isDwarf ? 0.96 : 0.94
+  };
+}
+
+/**
  * Calculates dynamic rider lean angle based on lane change velocity and cornering curvature.
  */
 export function calculateRiderDynamicLean(
@@ -73,6 +97,7 @@ export function calculateRiderSystemInertia(
 
 export const RIDER_DATA = {
   RIDER_PROFILES,
+  resolveRiderBiometricProfile,
   calculateRiderDynamicLean,
   calculateRiderSystemInertia
 };

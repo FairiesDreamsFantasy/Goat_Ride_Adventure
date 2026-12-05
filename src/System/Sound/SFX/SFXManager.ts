@@ -1,10 +1,16 @@
 import { PolySynth } from '../Synthesizer/PolySynth';
-import { AudioParams, GoatCharacteristics } from '../../Logic/types';
+import { AudioParams, GoatCharacteristics, RiderCharacter } from '../../Logic/types';
 import {
   getAcousticEnvironment,
   calculateGallopRhythm,
+  calculateBiometricGallopRhythm,
   calculateBinauralGains
 } from '../../Engine/Science/Acoustics';
+import {
+  PHYSICAL_CONSTANTS,
+  computeGoatBiometricModel,
+  computeRiderBiometricModel
+} from '../../Engine/Science/Physics/General';
 
 export class SFXManager {
   private static ctx: AudioContext | null = null;
@@ -90,6 +96,44 @@ export class SFXManager {
     return this.sfxSynth;
   }
 
+  private static resolveAcousticKey(env: string): string {
+    if (env === 'cave' || env === 'dungeon' || env === 'crystal_canyon' || env === 'lava_lake' || env === 'steam_station') {
+      return 'cave';
+    }
+    if (env === 'jungle' || env === 'vietnam' || env === 'thailand' || env === 'philippines' || env === 'ghost_grove') {
+      return 'forest';
+    }
+    if (env === 'city' || env === 'cyber_city' || env === 'glitch_glade' || env === 'nebula_plains') {
+      return 'city';
+    }
+    return 'mountain';
+  }
+
+  private static resolveSurfaceTraits(env: string): { hardness: number; grainHz: number; porosity: number; openness: number } {
+    if (env === 'farm' || env === 'europe' || env === 'australia' || env === 'montana') {
+      return { hardness: 0.48, grainHz: 540, porosity: 0.55, openness: 0.92 };
+    }
+    if (env === 'jungle' || env === 'vietnam' || env === 'thailand' || env === 'philippines' || env === 'ghost_grove') {
+      return { hardness: 0.42, grainHz: 780, porosity: 0.72, openness: 0.65 };
+    }
+    if (env === 'desert' || env === 'argentina') {
+      return { hardness: 0.28, grainHz: 320, porosity: 0.85, openness: 0.96 };
+    }
+    if (env === 'city' || env === 'cyber_city' || env === 'dungeon') {
+      return { hardness: 0.92, grainHz: 1250, porosity: 0.14, openness: env === 'dungeon' ? 0.25 : 0.45 };
+    }
+    if (env === 'mountain' || env === 'pixel_peaks' || env === 'china' || env === 'new_zealand' || env === 'ice_glacier') {
+      return { hardness: 0.84, grainHz: 860, porosity: 0.22, openness: 0.85 };
+    }
+    if (env === 'cave' || env === 'crystal_canyon' || env === 'lava_lake' || env === 'steam_station') {
+      return { hardness: 0.80, grainHz: 620, porosity: 0.25, openness: 0.20 };
+    }
+    if (env === 'nebula_plains' || env === 'glitch_glade') {
+      return { hardness: 0.95, grainHz: 1560, porosity: 0.12, openness: 0.55 };
+    }
+    return { hardness: 0.55, grainHz: 640, porosity: 0.45, openness: 0.85 };
+  }
+
   private static setupReverb(env: string) {
     const ctx = this.getCtx();
     if (!this.reverbNode) {
@@ -105,24 +149,17 @@ export class SFXManager {
     }
 
     const now = ctx.currentTime;
-    let acousticKey = 'mountain';
-    if (env === 'cave' || env === 'dungeon' || env === 'crystal_canyon') acousticKey = 'cave';
-    else if (env === 'jungle' || env === 'vietnam' || env === 'thailand' || env === 'philippines' || env === 'ghost_grove') acousticKey = 'forest';
-    else if (env === 'city' || env === 'cyber_city' || env === 'steam_station') acousticKey = 'city';
-
+    const acousticKey = this.resolveAcousticKey(env);
     const acousticCfg = getAcousticEnvironment(acousticKey);
+    const surface = this.resolveSurfaceTraits(env);
 
-    let reverbAmount = Math.max(0.08, Math.min(0.55, (1 - acousticCfg.absorptionCoefficient) * 0.52));
-    let delayTime = Math.max(0.05, Math.min(0.45, acousticCfg.reflectionDelayMs / 1000));
-
-    if (env === 'cave') { reverbAmount = 0.5; delayTime = 0.35; }
-    else if (env === 'jungle') { reverbAmount = 0.25; delayTime = 0.18; }
-    else if (env === 'mountain' || env === 'pixel_peaks') { reverbAmount = 0.3; delayTime = 0.45; }
-    else if (env === 'city' || env === 'cyber_city') { reverbAmount = 0.22; delayTime = 0.14; }
-    else if (env === 'farm' || env === 'europe' || env === 'montana') { reverbAmount = 0.1; delayTime = 0.08; }
-    else if (env === 'ice_glacier') { reverbAmount = 0.42; delayTime = 0.28; }
-    else if (env === 'dungeon') { reverbAmount = 0.48; delayTime = 0.24; }
-    else if (env === 'nebula_plains' || env === 'glitch_glade') { reverbAmount = 0.45; delayTime = 0.32; }
+    // Derive continuous Sabine reverberation amount & early reflection delay from absorption + enclosure openness
+    const enclosureFactor = 1.0 - surface.openness * 0.65;
+    const reverbAmount = Math.max(0.08, Math.min(0.55, (1 - acousticCfg.absorptionCoefficient) * 0.52 * enclosureFactor));
+    const delayTime = Math.max(
+      0.06,
+      Math.min(0.45, (acousticCfg.reflectionDelayMs / 1000) * (0.75 + 0.5 * surface.openness))
+    );
 
     this.reverbGain!.gain.setTargetAtTime(reverbAmount, now, 0.1);
     this.reverbNode!.delayTime.setTargetAtTime(delayTime, now, 0.1);
@@ -351,47 +388,37 @@ export class SFXManager {
     return { gain: g, source: noise };
   }
 
-  static playClop(offset: number, pitch: number) {
+  static playClop(offset: number, pitch: number, impactScale: number = 1.0) {
     const ctx = this.getCtx();
     const now = ctx.currentTime;
-    const t = now + offset;
+    const t = now + Math.max(0, offset);
     const env = this.currentEnv || 'farm';
     const masterOut = this.getMasterOutput();
 
-    let pitchMultiplier = 1.0;
-    let noiseFreq = 500;
-    let noiseQ = 6;
-    let noiseVol = 0.5;
-    let thumpVol = 0.75;
-    let decay = 0.08;
+    const acousticCfg = getAcousticEnvironment(this.resolveAcousticKey(env));
+    const surface = this.resolveSurfaceTraits(env);
+    const clampedScale = Math.max(0.35, Math.min(1.45, Number.isFinite(impactScale) ? impactScale : 1.0));
 
-    if (env === 'farm' || env === 'europe' || env === 'australia' || env === 'montana') {
-      pitchMultiplier = 1.0; noiseFreq = 500; noiseQ = 6; noiseVol = 0.5; thumpVol = 0.75; decay = 0.08;
-    } else if (env === 'jungle' || env === 'vietnam' || env === 'thailand' || env === 'philippines' || env === 'ghost_grove') {
-      pitchMultiplier = 0.9; noiseFreq = 900; noiseQ = 4; noiseVol = 0.65; thumpVol = 0.5; decay = 0.07;
-    } else if (env === 'desert' || env === 'argentina') {
-      pitchMultiplier = 0.82; noiseFreq = 250; noiseQ = 8; noiseVol = 0.4; thumpVol = 0.6; decay = 0.11;
-    } else if (env === 'city' || env === 'cyber_city') {
-      pitchMultiplier = 1.25; noiseFreq = 1300; noiseQ = 12; noiseVol = 0.75; thumpVol = 0.9; decay = 0.06;
-    } else if (env === 'mountain' || env === 'pixel_peaks' || env === 'china' || env === 'new_zealand') {
-      pitchMultiplier = 1.15; noiseFreq = 750; noiseQ = 10; noiseVol = 0.6; thumpVol = 0.8; decay = 0.09;
-    } else if (env === 'cave' || env === 'crystal_canyon' || env === 'lava_lake' || env === 'steam_station') {
-      pitchMultiplier = 1.05; noiseFreq = 450; noiseQ = 7; noiseVol = 0.5; thumpVol = 0.75; decay = 0.12;
-    } else if (env === 'nebula_plains' || env === 'glitch_glade') {
-      pitchMultiplier = 1.4; noiseFreq = 1800; noiseQ = 15; noiseVol = 0.8; thumpVol = 0.5; decay = 0.05;
-    } else if (env === 'ice_glacier') {
-      pitchMultiplier = 1.1; noiseFreq = 650; noiseQ = 8; noiseVol = 0.65; thumpVol = 0.75; decay = 0.10;
-    } else if (env === 'dungeon') {
-      pitchMultiplier = 1.25; noiseFreq = 1100; noiseQ = 11; noiseVol = 0.75; thumpVol = 0.85; decay = 0.07;
-    }
-
-    const calibratedPitch = pitch * pitchMultiplier;
+    // Continuous surface impedance & Sabine attenuation synthesis
+    const pitchMultiplier = 0.76 + 0.48 * surface.hardness + 0.12 * (1 - acousticCfg.absorptionCoefficient);
+    const calibratedPitch = Math.max(18, Math.min(260, pitch * pitchMultiplier));
+    const noiseFreq = Math.min(
+      ctx.sampleRate * 0.42,
+      Math.max(180, surface.grainHz * (1.28 - 0.55 * acousticCfg.highFrequencyDampening) + calibratedPitch)
+    );
+    const noiseQ = 3.5 + 10.5 * surface.hardness * (1 - surface.porosity * 0.5);
+    const decay = Math.max(
+      0.045,
+      Math.min(0.14, 0.05 + 0.065 * surface.porosity + 0.025 * (1 - acousticCfg.absorptionCoefficient))
+    );
+    const thumpVol = Math.max(0.2, Math.min(0.95, (0.45 + 0.42 * surface.hardness) * clampedScale));
+    const noiseVol = Math.max(0.15, Math.min(0.85, (0.30 + 0.48 * (1 - acousticCfg.highFrequencyDampening * 0.5)) * clampedScale));
 
     const thump = ctx.createOscillator();
     const thumpGain = ctx.createGain();
     thump.type = 'sine';
     thump.frequency.setValueAtTime(calibratedPitch, t);
-    thump.frequency.exponentialRampToValueAtTime(10, t + decay);
+    thump.frequency.exponentialRampToValueAtTime(Math.max(14, calibratedPitch * 0.22), t + decay);
     thumpGain.gain.setValueAtTime(thumpVol, t);
     thumpGain.gain.exponentialRampToValueAtTime(0.001, t + decay);
     thump.connect(thumpGain);
@@ -403,11 +430,12 @@ export class SFXManager {
     noise.buffer = noiseBuffer;
     const filter = ctx.createBiquadFilter();
     const gain = ctx.createGain();
+    const noiseDecay = Math.max(0.02, Math.min(0.045, decay * 0.45));
     filter.type = 'bandpass';
-    filter.frequency.setValueAtTime(noiseFreq + calibratedPitch, t);
+    filter.frequency.setValueAtTime(noiseFreq, t);
     filter.Q.setValueAtTime(noiseQ, t);
     gain.gain.setValueAtTime(noiseVol, t);
-    gain.gain.exponentialRampToValueAtTime(0.001, t + Math.min(0.03, decay));
+    gain.gain.exponentialRampToValueAtTime(0.001, t + noiseDecay);
     noise.connect(filter);
     filter.connect(gain);
     gain.connect(masterOut);
@@ -416,7 +444,7 @@ export class SFXManager {
     thump.start(t);
     noise.start(t, Math.random() * 1.8);
     thump.stop(t + decay);
-    noise.stop(t + 0.05);
+    noise.stop(t + noiseDecay + 0.01);
   }
 
   static playComboSound(comboCount: number) {
@@ -510,26 +538,60 @@ export class SFXManager {
     }
   }
 
-  static playGallop(speed: number, sizeOrMass?: string | number) {
-    if (speed < 0.1) return;
+  static playGallop(
+    speed: number,
+    goatOrSizeOrMass?: GoatCharacteristics | string | number,
+    rider?: RiderCharacter | null
+  ) {
+    if (speed < 0.03) return;
 
-    let massKg = 65;
-    if (typeof sizeOrMass === 'number') {
-      massKg = sizeOrMass;
-    } else if (sizeOrMass === 'small') {
-      massKg = 45;
-    } else if (sizeOrMass === 'large') {
-      massKg = 85;
-    } else if (sizeOrMass === 'largest' || sizeOrMass === 'giant') {
-      massKg = 140;
+    if (goatOrSizeOrMass && typeof goatOrSizeOrMass === 'object') {
+      const rhythm = calculateBiometricGallopRhythm(speed, goatOrSizeOrMass, rider);
+      if (rhythm.strideFrequencyHz <= 0) return;
+      const dualOffsetSec = Math.max(0.042, Math.min(0.42, rhythm.dualThumpOffsetMs / 1000));
+      const impactScale = rhythm.impactScale ?? 1.0;
+      const leadPitch = Math.max(24, Math.min(180, rhythm.pitchHz));
+      const trailPitch = Math.max(24, Math.min(180, rhythm.hoofSecondaryHz ?? leadPitch * 1.11));
+
+      this.playClop(0, leadPitch, impactScale);
+      this.playClop(dualOffsetSec, trailPitch, impactScale * 0.92);
+      return;
     }
 
-    const rhythm = calculateGallopRhythm(speed * 2, massKg);
-    const dualOffsetSec = Math.max(0.05, Math.min(0.16, rhythm.dualThumpOffsetMs / 1000));
-    const basePitch = Math.max(55, Math.min(180, rhythm.pitchHz * 0.72));
+    let massKg = 78;
+    if (typeof goatOrSizeOrMass === 'number') {
+      massKg = goatOrSizeOrMass;
+    } else if (goatOrSizeOrMass === 'small') {
+      massKg = 45;
+    } else if (goatOrSizeOrMass === 'large') {
+      massKg = 140;
+    } else if (goatOrSizeOrMass === 'largest' || goatOrSizeOrMass === 'giant') {
+      massKg = 480;
+    }
 
-    this.playClop(0, basePitch);
-    this.playClop(dualOffsetSec, basePitch * 1.12);
+    const speedMps = speed * PHYSICAL_CONSTANTS.GAME_SPEED_UNIT_TO_MPS;
+    const rhythm = calculateGallopRhythm(speedMps, massKg);
+    const dualOffsetSec = Math.max(0.042, Math.min(0.42, rhythm.dualThumpOffsetMs / 1000));
+    const basePitch = Math.max(24, Math.min(180, rhythm.pitchHz));
+
+    this.playClop(0, basePitch, rhythm.impactScale ?? 1.0);
+    this.playClop(dualOffsetSec, basePitch * 1.11, (rhythm.impactScale ?? 1.0) * 0.92);
+  }
+
+  static playLandingClop(
+    goat: GoatCharacteristics,
+    rider?: RiderCharacter | null,
+    impactVyUnitsPerSec: number = 20
+  ) {
+    const goatBio = computeGoatBiometricModel(goat);
+    const riderBio = computeRiderBiometricModel(rider);
+    const totalMassKg = goatBio.bodyMassKg + riderBio.massKg;
+    const kineticNorm = Math.min(1.4, Math.max(0.55, 0.55 + Math.abs(impactVyUnitsPerSec) / 38.0));
+    const basePitch = Math.max(24, Math.min(165, 105 * Math.pow(280 / totalMassKg, 0.28) * 0.94));
+    const foreHindOffsetSec = Math.max(0.045, Math.min(0.14, 0.055 + 0.03 * Math.sqrt(goatBio.legLengthMeters)));
+
+    this.playClop(0, basePitch, kineticNorm);
+    this.playClop(foreHindOffsetSec, basePitch * 1.08, kineticNorm * 0.88);
   }
 
   static playLevelUp() {

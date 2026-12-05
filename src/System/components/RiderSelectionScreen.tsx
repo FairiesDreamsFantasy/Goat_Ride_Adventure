@@ -9,6 +9,7 @@ import {
   getRiderDisplayTelemetry,
   recommendInitialRiderIndex
 } from '../AI/In-Game';
+import { DOM_ELEMENT_IDS } from '../Dom';
 
 interface Props {
   onSelect: (rider: RiderCharacter) => void;
@@ -83,19 +84,10 @@ export default function RiderSelectionScreen({ onSelect, onBack }: Props) {
               </button>
             ))}
           </div>
-
-          <div className="pt-8 flex justify-center lg:justify-start">
-            <button
-              onClick={() => onSelect(selectedRider)}
-              className="group flex items-center gap-4 bg-emerald-600 hover:bg-emerald-500 text-white px-12 py-5 rounded-full font-black uppercase tracking-widest text-xl transition-all active:scale-95 shadow-[0_0_30px_rgba(16,185,129,0.2)]"
-            >
-              Next
-              <ChevronRight className="group-hover:translate-x-1 transition-transform" />
-            </button>
-          </div>
         </div>
 
-        <aside className="bg-zinc-900/50 rounded-3xl border border-white/10 overflow-hidden shadow-2xl backdrop-blur-xl">
+        <div className="space-y-6">
+          <aside className="bg-zinc-900/50 rounded-3xl border border-white/10 overflow-hidden shadow-2xl backdrop-blur-xl">
           <div className="bg-zinc-800/80 p-8 border-b border-white/5 flex items-center justify-between">
             <div className="flex items-center gap-4">
               <div className="w-16 h-16 rounded-2xl bg-pink-500/20 border border-pink-500/30 flex items-center justify-center text-pink-500">
@@ -179,6 +171,18 @@ export default function RiderSelectionScreen({ onSelect, onBack }: Props) {
             </section>
           </div>
         </aside>
+
+          <div className="flex justify-center lg:justify-start">
+            <button
+              id={DOM_ELEMENT_IDS.RIDER_NEXT_BTN}
+              onClick={() => onSelect(selectedRider)}
+              className="group flex items-center justify-center gap-4 w-full sm:w-auto bg-emerald-600 hover:bg-emerald-500 text-white px-12 py-5 rounded-full font-black uppercase tracking-widest text-xl transition-all active:scale-95 shadow-[0_0_30px_rgba(16,185,129,0.2)]"
+            >
+              Next
+              <ChevronRight className="group-hover:translate-x-1 transition-transform" />
+            </button>
+          </div>
+        </div>
       </main>
 
       <footer className="mt-auto pt-12 text-center">

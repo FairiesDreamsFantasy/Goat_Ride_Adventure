@@ -24,6 +24,11 @@ export const renderThunder = (ctx: CanvasRenderingContext2D, char: GoatCharacter
     ctx.stroke();
   }
 
+  // Head & Horns articulated gently via gait bobOffset
+  const earBob = Math.max(-14, Math.min(14, bobOffset * 0.4));
+  ctx.save();
+  ctx.translate(0, earBob);
+
   // Head
   ctx.fillStyle = goatColor;
   ctx.beginPath();
@@ -51,4 +56,5 @@ export const renderThunder = (ctx: CanvasRenderingContext2D, char: GoatCharacter
   ctx.arc(-40 * sizeScale, -210 * sizeScale, 10 * sizeScale, 0, Math.PI * 2);
   ctx.arc(40 * sizeScale, -210 * sizeScale, 10 * sizeScale, 0, Math.PI * 2);
   ctx.fill();
+  ctx.restore();
 };

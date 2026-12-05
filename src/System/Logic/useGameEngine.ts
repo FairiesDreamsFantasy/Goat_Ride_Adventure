@@ -28,7 +28,8 @@ import {
   evaluateContinuousControlInput,
   generatePointGainAnnouncement,
   resolveDiscreteKeyboardCommand,
-  resolvePlayerGoatModifiers,
+  resolveBiometricGoatKinematics,
+  evaluateBiometricGoatGait,
   evaluateObstacleDetection,
   resolveAmbientDroneProfile
 } from '../AI/In-Game';
@@ -131,6 +132,9 @@ export function useGameEngine(
   const lastSpawnRef = useRef(0);
   const lastTreatSpawnRef = useRef(0);
   const frameRef = useRef(0);
+  const lastFrameTimeMsRef = useRef<number | null>(null);
+  const jumpBufferUntilMsRef = useRef<number>(0);
+  const lastAmbientMsRef = useRef<number>(0);
   const comboCountRef = useRef(0);
   const farmAmbienceRef = useRef<{ gain: GainNode; source: AudioBufferSourceNode } | null>(null);
   const opponentsRef = useRef<ComputerOpponent[]>([]);
@@ -176,6 +180,10 @@ export function useGameEngine(
     playerRef.current.characteristics = data;
     playerRef.current.rider = selectedRider;
     playerRef.current.viewMode = viewMode;
+    playerRef.current.gaitPhase = 0;
+    playerRef.current.gaitState = 'rest';
+    playerRef.current.strideFrequencyHz = 0;
+    lastFrameTimeMsRef.current = null;
     setPlayer({ ...playerRef.current });
   }, [goatId, selectedRider, viewMode]);
 
@@ -439,6 +447,7 @@ export function useGameEngine(
 
       if (command === 'toggle_pause') {
         isPausedRef.current = !isPausedRef.current;
+        lastFrameTimeMsRef.current = null;
         setIsPaused(isPausedRef.current);
         setStatus(isPausedRef.current ? GameStateStatus.PAUSED : GameStateStatus.PLAYING);
         BGMManager.setPaused(isPausedRef.current);
@@ -502,8 +511,13 @@ export function useGameEngine(
       keys.current.add(e.code);
       if (e.key) keys.current.add(e.key);
 
-      const goatMods = resolvePlayerGoatModifiers(playerRef.current.characteristics.size);
-      const maxSpeed = goatMods.maxSpeed;
+      if (evaluateContinuousControlInput(layoutRef.current, keys.current).wantsJump) {
+        const nowStamp = typeof performance !== 'undefined' ? performance.now() : Date.now();
+        jumpBufferUntilMsRef.current = nowStamp + 120;
+      }
+
+      const biometricKin = resolveBiometricGoatKinematics(playerRef.current.characteristics, playerRef.current.rider);
+      const maxSpeed = biometricKin.maxSpeedUnits;
 
       if (command === 'cruise_increase') {
         playerRef.current.cruiseControl = true;
@@ -593,6 +607,7 @@ export function useGameEngine(
     };
 
     if (isPausedRef.current || pausedOutsideRef.current) {
+      lastFrameTimeMsRef.current = null;
       if (canvasRef.current) {
         renderFrame(
           canvasRef.current,
@@ -609,6 +624,7 @@ export function useGameEngine(
     }
 
     if (welcomeActiveRef.current) {
+      lastFrameTimeMsRef.current = null;
       frameRef.current++;
       if (canvasRef.current) {
         renderFrame(
@@ -625,24 +641,21 @@ export function useGameEngine(
       return;
     }
 
-    const gallopInterval = p.characteristics.gait?.interval || 300;
-    const currentTime = Date.now();
-    if (p.speed > 0.1 && !p.isJumping) {
-      if (!p.lastGallopTime || currentTime - p.lastGallopTime > gallopInterval) {
-        SFXManager.playGallop(p.speed, p.characteristics.size);
-        p.lastGallopTime = currentTime;
-      }
-    }
+    const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const rawDtSec = lastFrameTimeMsRef.current === null ? 1 / 60 : (nowMs - lastFrameTimeMsRef.current) / 1000;
+    lastFrameTimeMsRef.current = nowMs;
+    const dtSec = Math.max(0.001, Math.min(0.05, Number.isFinite(rawDtSec) ? rawDtSec : 1 / 60));
+    const dtFrames60 = dtSec * 60;
 
     const controlInput = evaluateContinuousControlInput(layoutRef.current, keys.current);
     const { steerLeft, steerRight, accelPressed, brakePressed, wantsJump } = controlInput;
 
     if (steerLeft) {
-      p.rotation = Math.min(0.32, p.rotation + 0.03);
+      p.rotation = Math.min(0.32, p.rotation + 0.03 * dtFrames60);
     } else if (steerRight) {
-      p.rotation = Math.max(-0.32, p.rotation - 0.03);
+      p.rotation = Math.max(-0.32, p.rotation - 0.03 * dtFrames60);
     } else {
-      p.rotation *= 0.86;
+      p.rotation *= Math.pow(0.86, dtFrames60);
       if (Math.abs(p.rotation) < 0.005) p.rotation = 0;
     }
 
@@ -657,20 +670,21 @@ export function useGameEngine(
       acceleration = -0.01;
     }
 
-    const currentMods = resolvePlayerGoatModifiers(p.characteristics.size);
-    const maxSpeed = currentMods.maxSpeed;
+    const biometricKin = resolveBiometricGoatKinematics(p.characteristics, p.rider);
+    const maxSpeed = biometricKin.maxSpeedUnits;
 
     if (p.cruiseControl) {
       const clampedTarget = Math.max(0, Math.min(maxSpeed, p.targetSpeed));
       p.targetSpeed = clampedTarget;
       const diff = clampedTarget - p.speed;
-      p.speed = Math.max(0, Math.min(maxSpeed, p.speed + diff * 0.12));
+      const cruiseAlpha = 1 - Math.pow(1 - 0.12, dtFrames60);
+      p.speed = Math.max(0, Math.min(maxSpeed, p.speed + diff * cruiseAlpha));
     } else {
-      p.speed = Math.max(0, Math.min(p.speed + acceleration * currentMods.speed, maxSpeed));
+      p.speed = Math.max(0, Math.min(p.speed + acceleration * biometricKin.accelMultiplier * dtFrames60, maxSpeed));
     }
 
-    p.z += p.speed * 2;
-    distanceRef.current += p.speed;
+    p.z += p.speed * 2 * dtFrames60;
+    distanceRef.current += p.speed * dtFrames60;
     frameRef.current++;
     PredictorEngine.recordSpeed(p.speed);
 
@@ -773,7 +787,8 @@ export function useGameEngine(
       }
     });
 
-    if (frameRef.current % 120 === 0) {
+    if (lastAmbientMsRef.current === 0 || nowMs - lastAmbientMsRef.current >= 2000) {
+      lastAmbientMsRef.current = nowMs;
       const drone = resolveAmbientDroneProfile(
         levelRef.current,
         currentLvlConfig.environment,
@@ -785,11 +800,11 @@ export function useGameEngine(
       if (drone.fifthSubHz !== null) SFXManager.playAmbient(drone.fifthSubHz);
     }
 
-    const GRAVITY = 0.015;
-
-    if (wantsJump && !p.isJumping) {
+    const jumpRequested = wantsJump || nowMs <= jumpBufferUntilMsRef.current;
+    if (jumpRequested && !p.isJumping) {
+      jumpBufferUntilMsRef.current = 0;
       p.isJumping = true;
-      p.vy = currentMods.jumpEnergy * currentMods.jump;
+      p.vy = biometricKin.jumpVelocityUnitsPerSec;
       SFXManager.playJump();
 
       const nearestObs = obstaclesRef.current.find(o => o.z > p.z && !o.cleared);
@@ -801,16 +816,22 @@ export function useGameEngine(
     }
 
     if (p.isJumping) {
-      p.y += p.vy;
-      p.vy -= GRAVITY;
+      p.y += p.vy * dtSec;
+      p.vy -= biometricKin.gravityUnitsPerSec2 * dtSec;
       if (p.y <= 0) {
+        const landingImpactVy = Math.abs(p.vy);
         p.y = 0;
         p.vy = 0;
         p.isJumping = false;
         comboCountRef.current = 0;
-        SFXManager.playClop(0, (p.characteristics.size === 'largest' || p.characteristics.size === 'giant') ? 60 : 80);
+        SFXManager.playLandingClop(p.characteristics, p.rider, landingImpactVy);
       }
     }
+
+    const prevGaitPhase = typeof p.gaitPhase === 'number' && Number.isFinite(p.gaitPhase) ? p.gaitPhase : 0;
+    const prevStrideHz = typeof p.strideFrequencyHz === 'number' && Number.isFinite(p.strideFrequencyHz) ? p.strideFrequencyHz : 0;
+    const gaitEval = evaluateBiometricGoatGait(p.characteristics, p.speed, p.rider);
+    const activeStrideHz = p.isJumping ? 0 : gaitEval.strideFrequencyHz;
 
     if (assemblyGovernorRef.current && pythonVariantEngineRef.current) {
       const asmStabilized = assemblyGovernorRef.current.stabilizeSimulationFrame({
@@ -825,8 +846,10 @@ export function useGameEngine(
         rotation: p.rotation,
         distance: distanceRef.current,
         maxSpeedCap: maxSpeed,
-        gaitIntervalMs: gallopInterval,
-        timestampMs: typeof performance !== 'undefined' ? performance.now() : Date.now()
+        gaitIntervalMs: gaitEval.clopIntervalMs > 0 ? gaitEval.clopIntervalMs : 300,
+        strideFrequencyHz: activeStrideHz,
+        dtSec,
+        timestampMs: nowMs
       });
 
       const pyStabilized = pythonVariantEngineRef.current.stabilizeWithPythonVariants({
@@ -851,6 +874,7 @@ export function useGameEngine(
       p.targetSpeed = pyStabilized.targetSpeed;
       p.rotation = pyStabilized.rotation;
       distanceRef.current = pyStabilized.distance;
+      p.gaitPhase = asmStabilized.gaitPhase;
 
       if (rustStabilizerRef.current) {
         const rustRes = rustStabilizerRef.current.stabilizeSimulationState({
@@ -878,6 +902,22 @@ export function useGameEngine(
           p.rotation = rustRes.value.rotation;
           distanceRef.current = rustRes.value.distance;
         }
+      }
+    } else {
+      const rawPhase = prevGaitPhase + activeStrideHz * dtSec;
+      p.gaitPhase = rawPhase - Math.floor(rawPhase);
+    }
+
+    p.gaitState = gaitEval.gaitState;
+    p.strideFrequencyHz = gaitEval.strideFrequencyHz;
+
+    if (!p.isJumping && gaitEval.strideFrequencyHz > 0) {
+      const nextPhase = p.gaitPhase ?? 0;
+      const wrappedCycle = nextPhase < prevGaitPhase;
+      const startedFromRest = prevStrideHz === 0;
+      if (wrappedCycle || startedFromRest) {
+        SFXManager.playGallop(p.speed, p.characteristics, p.rider);
+        p.lastGallopTime = Date.now();
       }
     }
 
@@ -921,30 +961,32 @@ export function useGameEngine(
       opp.targetLane = decision.targetLane;
       opp.isDrafting = decision.isDrafting;
       opp.isOvertaking = decision.isOvertaking;
-      opp.speed += (decision.computedSpeed - opp.speed) * 0.08;
-      opp.z += opp.speed * 2;
+      const oppSpeedAlpha = 1 - Math.pow(1 - 0.08, dtFrames60);
+      opp.speed += (decision.computedSpeed - opp.speed) * oppSpeedAlpha;
+      opp.z += opp.speed * 2 * dtFrames60;
 
       if (decision.shouldJump && !opp.isJumping) {
         opp.isJumping = true;
-        opp.vy = decision.jumpVy ?? (opp.size === 'small' ? 0.44 : opp.size === 'largest' ? 0.62 : 0.52);
+        opp.vy = (decision.jumpVy ?? (opp.size === 'small' ? 0.44 : opp.size === 'largest' ? 0.62 : 0.52)) * 60;
       }
 
       const distToPlayer = opp.z - p.z;
       if (decision.shouldBleat && Math.abs(distToPlayer) < 1200) {
         SFXManager.playBleat(opp.size);
       } else {
-        const bleatRate = 0.0004 + Math.min(0.001, levelRef.current * 0.00005);
+        const bleatRate = (0.0004 + Math.min(0.001, levelRef.current * 0.00005)) * dtFrames60;
         if (Math.random() < bleatRate && Math.abs(distToPlayer) < 900) {
           SFXManager.playBleat(opp.size);
         }
       }
 
       if (opp.stumbleTimer && opp.stumbleTimer > 0) {
-        opp.stumbleTimer--;
+        opp.stumbleTimer = Math.max(0, opp.stumbleTimer - dtFrames60);
       }
 
       const targetX = (opp.targetLane ?? 0) * 100;
-      opp.x += (targetX - opp.x) * 0.12;
+      const oppSteerAlpha = 1 - Math.pow(1 - 0.12, dtFrames60);
+      opp.x += (targetX - opp.x) * oppSteerAlpha;
 
       obstaclesRef.current.forEach(obs => {
         const obsDz = obs.z - opp.z;
@@ -961,8 +1003,8 @@ export function useGameEngine(
       });
 
       if (opp.isJumping) {
-        opp.y += opp.vy ?? 0;
-        opp.vy = (opp.vy ?? 0) - GRAVITY;
+        opp.y += (opp.vy ?? 0) * dtSec;
+        opp.vy = (opp.vy ?? 0) - biometricKin.gravityUnitsPerSec2 * dtSec;
         if (opp.y <= 0) {
           opp.y = 0;
           opp.vy = 0;

@@ -60,7 +60,7 @@ export class SystemMaintenanceEngine {
     const checks: SubsystemHealthCheck[] = [
       {
         subsystem: 'Maintenance/Version',
-        status: SYSTEM_VERSION_MANIFEST.appVersion === '1.0.6' ? 'healthy' : 'degraded',
+        status: SYSTEM_VERSION_MANIFEST.appVersion === '1.0.7' ? 'healthy' : 'degraded',
         latencyMs: elapsedMs,
         details: `Version ${SYSTEM_VERSION_MANIFEST.appVersion} (${SYSTEM_VERSION_MANIFEST.schemaBounds.maxLevels} levels)`,
       },
