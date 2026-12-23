@@ -5,6 +5,8 @@
  * Opponents align their weight vectors to match or counter player behaviors.
  */
 
+import { sharedAiRuntimePipeline } from '../System/AI/In-Game/Runtimes';
+
 export interface PlayerFeatures {
   laneChoices: number[]; // Historgrams of lanes visited
   reactionDistances: number[]; // List of distances at which player jumped
@@ -36,6 +38,7 @@ export class PredictorEngine {
   static recordLane(lane: number) {
     const idx = Math.min(7, Math.max(0, lane + 4));
     this.features.laneChoices[idx]++;
+    sharedAiRuntimePipeline.recordLane(lane);
   }
 
   /**
@@ -46,6 +49,7 @@ export class PredictorEngine {
     if (this.features.speeds.length > 200) {
       this.features.speeds.shift();
     }
+    sharedAiRuntimePipeline.recordSpeed(speed);
   }
 
   /**
@@ -58,6 +62,7 @@ export class PredictorEngine {
       if (this.features.reactionDistances.length > 50) {
         this.features.reactionDistances.shift();
       }
+      sharedAiRuntimePipeline.recordJump(dist);
     }
   }
 
@@ -69,10 +74,21 @@ export class PredictorEngine {
   }
 
   /**
+   * Evaluates obstacle threat urgency via the 7-runtime AI stack.
+   */
+  static evaluateThreat(dz: number, speed: number, sameLane: boolean): number {
+    return sharedAiRuntimePipeline.evaluateThreat(dz, speed, sameLane);
+  }
+
+  /**
    * Computes the trained weight vectors and returns model parameters
    */
   static getModel(): AIRuntimeState {
-    // 1. Preferred Lane Classifier (Max likelihood from histogram)
+    const runtimeModel = sharedAiRuntimePipeline.evaluateModel(
+      this.features.totalJumps,
+      this.features.totalCrashes
+    );
+
     let maxIdx = 0;
     let maxVal = -1;
     for (let i = 0; i < 8; i++) {
@@ -81,34 +97,14 @@ export class PredictorEngine {
         maxIdx = i;
       }
     }
-    const playerPreferredLane = maxIdx - 4;
-
-    // 2. Linear Reaction regression (Simple aggregate mean)
-    const subDistances = this.features.reactionDistances;
-    const averageReactionDistance = subDistances.length > 0 
-      ? subDistances.reduce((a, b) => a + b, 0) / subDistances.length
-      : 280; // Default sensible reaction
-
-    // 3. Dynamic Velocity Classifier
-    const spds = this.features.speeds;
-    const avgSpeed = spds.length > 0 ? spds.reduce((a, b) => a + b, 0) / spds.length : 5.0;
-    
-    let playerStyle: 'aggressive' | 'steady' | 'cautious' = 'steady';
-    if (avgSpeed > 7.0) playerStyle = 'aggressive';
-    else if (avgSpeed < 4.0) playerStyle = 'cautious';
-
-    // 4. Cooperation/Align factor based on crash-to-jump ratio
-    const jumps = Math.max(1, this.features.totalJumps);
-    const crashRatio = this.features.totalCrashes / jumps;
-    
-    // Low crash ratio trains opponents to bundle closer to the player's level
-    const cooperationFactor = Math.max(0.1, Math.min(1.0, 1.0 - crashRatio));
+    const histogramLane = maxIdx - 4;
+    const playerPreferredLane = maxVal > 0 ? histogramLane : runtimeModel.preferredLane;
 
     return {
       playerPreferredLane,
-      averageReactionDistance,
-      playerStyle,
-      cooperationFactor
+      averageReactionDistance: runtimeModel.averageReactionDistance,
+      playerStyle: runtimeModel.playerStyle,
+      cooperationFactor: runtimeModel.cooperationFactor
     };
   }
 }

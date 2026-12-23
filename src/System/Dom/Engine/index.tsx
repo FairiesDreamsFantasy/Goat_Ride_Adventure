@@ -7,6 +7,7 @@
  */
 
 export * from './General';
+export * from './Runtimes';
 
 import {
   DOM_ENGINE_GENERAL_DATA,
@@ -18,6 +19,7 @@ import {
   syncDocumentScreenTitle
 } from './General';
 import { DOM_ELEMENT_IDS, getViewportMetrics, ViewportMetrics } from '../General';
+import { sharedDomRuntimePipeline } from './Runtimes';
 
 export interface CanvasMetrics {
   cssWidth: number;
@@ -52,9 +54,11 @@ export class DomEngine {
       };
     }
     const rect = canvas.getBoundingClientRect();
-    const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
-    const cssWidth = Math.max(1, rect.width || 800);
-    const cssHeight = Math.max(1, rect.height || 500);
+    const rawDpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
+    const vp = sharedDomRuntimePipeline.evaluateViewport(rect.width || 800, rect.height || 500, rawDpr);
+    const cssWidth = vp.width;
+    const cssHeight = vp.height;
+    const dpr = vp.dpr;
     const bufferWidth = Math.max(1, Math.floor(cssWidth * dpr));
     const bufferHeight = Math.max(1, Math.floor(cssHeight * dpr));
 

@@ -55,6 +55,25 @@ export default function InterstitialAd({ onComplete, level }: InterstitialAdProp
   useEffect(() => {
     // Dynamically ensure Revive Adserver async script executes when modal mounts
     if (typeof document === 'undefined' || !adSlotRef.current) return;
+    const slotEl = adSlotRef.current;
+
+    const constrainInjectedAdNodes = () => {
+      const iframes = slotEl.querySelectorAll('iframe');
+      iframes.forEach(frame => {
+        frame.removeAttribute('allow');
+        frame.style.maxWidth = '100%';
+        frame.style.maxHeight = `${geometry.adSlotMinHeightPx}px`;
+        frame.style.width = '100%';
+        frame.style.height = `${geometry.adSlotMinHeightPx}px`;
+      });
+    };
+
+    const observer = new MutationObserver(() => {
+      constrainInjectedAdNodes();
+    });
+    observer.observe(slotEl, { childList: true, subtree: true });
+    constrainInjectedAdNodes();
+
     const existingScript = document.querySelector(
       `script[data-revive-async="${adConfig.reviveId}"]`
     );
@@ -63,9 +82,23 @@ export default function InterstitialAd({ onComplete, level }: InterstitialAdProp
       script.async = true;
       script.src = adConfig.reviveScriptSrc;
       script.dataset.reviveAsync = adConfig.reviveId;
-      adSlotRef.current.appendChild(script);
+      slotEl.appendChild(script);
     }
-  }, [adConfig.reviveId, adConfig.reviveScriptSrc]);
+
+    return () => {
+      observer.disconnect();
+      // Neutralize and purge injected third-party ad iframes/scripts immediately on Skip/Close
+      const iframes = slotEl.querySelectorAll('iframe');
+      iframes.forEach(frame => {
+        try {
+          frame.src = 'about:blank';
+        } catch {}
+        frame.remove();
+      });
+      const scripts = slotEl.querySelectorAll('script');
+      scripts.forEach(s => s.remove());
+    };
+  }, [adConfig.reviveId, adConfig.reviveScriptSrc, geometry.adSlotMinHeightPx]);
 
   useEffect(() => {
     const durationMs = adConfig.durationSeconds * 1000;
@@ -137,8 +170,11 @@ export default function InterstitialAd({ onComplete, level }: InterstitialAdProp
           id="Advertisement"
           ref={adSlotRef}
           aria-hidden={adConfig.screenReaderSilent}
-          className="flex items-center justify-center w-full border-t border-b border-gray-100 py-4"
-          style={{ minHeight: `${geometry.adSlotMinHeightPx}px` }}
+          className="flex items-center justify-center w-full border-t border-b border-gray-100 py-4 overflow-hidden [&_iframe]:max-w-full [&_iframe]:max-h-full"
+          style={{
+            minHeight: `${geometry.adSlotMinHeightPx}px`,
+            maxHeight: `${geometry.adSlotMinHeightPx + 32}px`
+          }}
         >
           {/* Revive Adserver Asynchronous JS Tag - Generated with Revive Adserver v5.5.2 */}
           <ins

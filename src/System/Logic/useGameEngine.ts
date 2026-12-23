@@ -34,7 +34,13 @@ import {
   resolveAmbientDroneProfile
 } from '../AI/In-Game';
 import { guardGameKeyScrolling } from '../Dom';
-import { AssemblyRuntimeGovernor, PythonVariantEngine, RustEngineStabilizer } from '../Engine';
+import {
+  AssemblyRuntimeGovernor,
+  PythonVariantEngine,
+  RustEngineStabilizer,
+  GoEnginePipeline,
+  REngineAnalyzer
+} from '../Engine';
 
 export interface UseGameEngineOptions {
   pausedOutside?: boolean;
@@ -124,6 +130,12 @@ export function useGameEngine(
   const levelRef = useRef(1);
   const scoreRef = useRef(0n);
   const topScoreRef = useRef(200000n);
+  const lastSyncedHudRef = useRef<{ speedMph: number; cruiseControl: boolean }>({
+    speedMph: 0,
+    cruiseControl: false
+  });
+  const lastSyncedScoreRef = useRef<bigint>(0n);
+  const cachedAiModelRef = useRef(PredictorEngine.getModel());
   const requestRef = useRef<number>(null);
   const keys = useRef<Set<string>>(new Set());
   const distanceRef = useRef(0);
@@ -141,9 +153,13 @@ export function useGameEngine(
   const assemblyGovernorRef = useRef<AssemblyRuntimeGovernor | null>(null);
   const pythonVariantEngineRef = useRef<PythonVariantEngine | null>(null);
   const rustStabilizerRef = useRef<RustEngineStabilizer | null>(null);
+  const goPipelineRef = useRef<GoEnginePipeline | null>(null);
+  const rAnalyzerRef = useRef<REngineAnalyzer | null>(null);
   if (!assemblyGovernorRef.current) assemblyGovernorRef.current = new AssemblyRuntimeGovernor();
   if (!pythonVariantEngineRef.current) pythonVariantEngineRef.current = new PythonVariantEngine();
   if (!rustStabilizerRef.current) rustStabilizerRef.current = new RustEngineStabilizer();
+  if (!goPipelineRef.current) goPipelineRef.current = new GoEnginePipeline(32);
+  if (!rAnalyzerRef.current) rAnalyzerRef.current = new REngineAnalyzer(64);
 
   const tapStateRef = useRef<{
     key: string;
@@ -903,6 +919,22 @@ export function useGameEngine(
           distanceRef.current = rustRes.value.distance;
         }
       }
+
+      if (goPipelineRef.current && rAnalyzerRef.current) {
+        goPipelineRef.current.dispatchFrame({
+          frameIndex: frameRef.current,
+          x: p.x,
+          y: p.y,
+          z: p.z,
+          speed: p.speed,
+          dtSec
+        });
+        if (frameRef.current % 12 === 0) {
+          goPipelineRef.current.drainTelemetry();
+        }
+        rAnalyzerRef.current.recordSample(asmStabilized.smoothedDeltaMs, p.speed);
+        rAnalyzerRef.current.evaluate();
+      }
     } else {
       const rawPhase = prevGaitPhase + activeStrideHz * dtSec;
       p.gaitPhase = rawPhase - Math.floor(rawPhase);
@@ -926,8 +958,21 @@ export function useGameEngine(
       setTopScore(scoreRef.current);
     }
 
-    setPlayer({ ...p });
-    setScore(scoreRef.current);
+    const nextHudSpeedMph = Math.round(p.speed * 10);
+    if (
+      nextHudSpeedMph !== lastSyncedHudRef.current.speedMph ||
+      p.cruiseControl !== lastSyncedHudRef.current.cruiseControl
+    ) {
+      lastSyncedHudRef.current = {
+        speedMph: nextHudSpeedMph,
+        cruiseControl: p.cruiseControl
+      };
+      setPlayer({ ...p });
+    }
+    if (scoreRef.current !== lastSyncedScoreRef.current) {
+      lastSyncedScoreRef.current = scoreRef.current;
+      setScore(scoreRef.current);
+    }
 
     const maxProgression = hasApiKey ? 999999 : 400;
     if (distanceRef.current > courseLength && levelRef.current < maxProgression) {
@@ -936,7 +981,10 @@ export function useGameEngine(
       setLevel(levelRef.current);
     }
 
-    const aiModel = PredictorEngine.getModel();
+    if (frameRef.current % 10 === 0) {
+      cachedAiModelRef.current = PredictorEngine.getModel();
+    }
+    const aiModel = cachedAiModelRef.current;
     const adaptiveSpeedFactor = 0.94 + aiModel.cooperationFactor * 0.08;
 
     opponentsRef.current.forEach(opp => {

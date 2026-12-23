@@ -16,6 +16,7 @@ import {
   isEditableFormControl,
   releaseToolbarControlFocus,
   restoreGameFocus,
+  sharedDomRuntimePipeline,
   ViewportMetrics
 } from '../../../../../Dom';
 
@@ -77,12 +78,17 @@ export class AIDomCoordinator {
 
   static computePlayViewportPlan(rotateView: boolean): AdaptivePlayViewportPlan {
     const metrics = getViewportMetrics();
-    const isPortrait = metrics.isPortrait;
+    const vpEval = sharedDomRuntimePipeline.evaluateViewport(
+      metrics.width,
+      metrics.height,
+      metrics.devicePixelRatio
+    );
+    const isPortrait = vpEval.isPortrait;
     const frameClassName = isPortrait
       ? rotateView
         ? 'origin-top-left rotate-90 w-[84vh] h-[100vw] absolute left-[100vw] top-0 z-50'
         : 'flex-none h-auto w-full aspect-[16/10] max-h-[45vh]'
-      : 'flex-1';
+      : 'flex-1 min-h-0';
 
     return {
       isPortrait,

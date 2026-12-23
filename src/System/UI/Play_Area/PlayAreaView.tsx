@@ -122,7 +122,11 @@ export default function PlayAreaView({ onBack, selectedGoat, selectedRider }: Pl
     };
     syncViewport();
     window.addEventListener('resize', syncViewport);
-    return () => window.removeEventListener('resize', syncViewport);
+    window.addEventListener('orientationchange', syncViewport);
+    return () => {
+      window.removeEventListener('resize', syncViewport);
+      window.removeEventListener('orientationchange', syncViewport);
+    };
   }, [rotateView]);
 
   // Close open menu bar popover cleanly when clicking outside menu bar
@@ -271,10 +275,14 @@ export default function PlayAreaView({ onBack, selectedGoat, selectedRider }: Pl
   const controlHints = resolvePlayAreaControlHints(keyboardLayout);
 
   return (
-    <div className="Play_Area min-h-screen flex flex-col bg-black overflow-hidden relative">
+    <div
+      className={`Play_Area ${
+        viewportPlan.isPortrait ? 'min-h-[100dvh]' : 'h-[100dvh] max-h-[100dvh]'
+      } flex flex-col bg-black overflow-hidden relative`}
+    >
       {showAd && <InterstitialAd level={level} onComplete={() => setShowAd(false)} />}
 
-      <header className="p-4 border-b border-white/10 flex justify-between items-center z-10">
+      <header className="p-4 [@media(max-height:860px)]:px-4 [@media(max-height:860px)]:py-2 [@media(max-height:520px)]:py-1 border-b border-white/10 flex justify-between items-center z-10 shrink-0">
         <h1>
           <a
             href="#"
@@ -282,7 +290,7 @@ export default function PlayAreaView({ onBack, selectedGoat, selectedRider }: Pl
               e.preventDefault();
               onBack();
             }}
-            className="text-white hover:text-blue-400 text-2xl font-serif font-black uppercase leading-[0.8] tracking-tighter inline-block"
+            className="text-white hover:text-blue-400 text-2xl [@media(max-height:520px)]:text-lg font-serif font-black uppercase leading-[0.8] tracking-tighter inline-block"
           >
             Goat Ride<br />Adventure
           </a>
@@ -299,7 +307,7 @@ export default function PlayAreaView({ onBack, selectedGoat, selectedRider }: Pl
         )}
       </header>
 
-      <main className="flex-1 flex flex-col p-4 md:p-8" role="main" aria-label="Goat Ride Adventure Game View">
+      <main className="flex-1 min-h-0 flex flex-col p-4 md:p-8 [@media(max-height:860px)]:p-2 [@media(max-height:520px)]:p-1" role="main" aria-label="Goat Ride Adventure Game View">
         <div
           className={`Game_Screen_Surround flex flex-col max-w-6xl mx-auto w-full border-4 border-white/20 bg-black transition-all duration-300 ${viewportPlan.frameClassName}`}
         >
@@ -307,7 +315,7 @@ export default function PlayAreaView({ onBack, selectedGoat, selectedRider }: Pl
           <nav
             ref={menuBarRef}
             aria-label="Game Menu Bar"
-            className="Menu_Bar relative px-4 py-2 bg-zinc-950 border-b border-white/15 flex flex-wrap items-center justify-between gap-3 text-xs font-mono text-white z-30"
+            className="Menu_Bar relative px-4 py-2 [@media(max-height:520px)]:px-2 [@media(max-height:520px)]:py-1 bg-zinc-950 border-b border-white/15 flex flex-wrap items-center justify-between gap-3 [@media(max-height:520px)]:gap-1.5 text-xs font-mono text-white z-30 shrink-0"
           >
             <div className="flex flex-wrap items-center gap-2">
               {/* 1. VISUALS PREFERENCES MENU */}
@@ -640,10 +648,10 @@ export default function PlayAreaView({ onBack, selectedGoat, selectedRider }: Pl
 
           {/* HUD Bar */}
           <div
-            className="HUD_Bar p-4 flex flex-wrap justify-between items-center gap-4 text-xl font-serif font-black uppercase border-b border-white/10"
+            className="HUD_Bar p-4 [@media(max-height:860px)]:px-4 [@media(max-height:860px)]:py-2 [@media(max-height:520px)]:px-2 [@media(max-height:520px)]:py-1 flex flex-wrap justify-between items-center gap-4 [@media(max-height:520px)]:gap-2 text-xl [@media(max-height:860px)]:text-base [@media(max-height:520px)]:text-xs font-serif font-black uppercase border-b border-white/10 shrink-0"
             style={{ color: '#FFFFFF', backgroundColor: '#000000' }}
           >
-            <div className="flex gap-8">
+            <div className="flex gap-8 [@media(max-height:520px)]:gap-4">
               <div>{hudModel.levelText}</div>
               <div>Score: {hudModel.formattedScore}</div>
             </div>
@@ -660,7 +668,7 @@ export default function PlayAreaView({ onBack, selectedGoat, selectedRider }: Pl
                 </div>
               )}
             </div>
-            <div className="flex gap-6 items-center">
+            <div className="flex gap-6 [@media(max-height:520px)]:gap-3 items-center">
               <div>Speed: {hudModel.speedMph} MPH</div>
               <div className={hudModel.cruiseActive ? 'text-blue-400' : 'text-gray-500'}>
                 {hudModel.cruiseLabel}
@@ -673,7 +681,7 @@ export default function PlayAreaView({ onBack, selectedGoat, selectedRider }: Pl
             ref={containerRef}
             tabIndex={0}
             onClick={() => restoreGameFocus(containerRef.current)}
-            className="Outer_Animation_Screen flex-1 bg-black relative focus:outline-none h-full"
+            className="Outer_Animation_Screen flex-1 min-h-0 bg-black relative focus:outline-none h-full"
           >
             <canvas
               ref={canvasRef}
@@ -685,7 +693,7 @@ export default function PlayAreaView({ onBack, selectedGoat, selectedRider }: Pl
             />
 
             {/* Updated On-screen controls hints governed by Category/Keyboards_and_Controllers */}
-            <div className="pointer-events-none absolute bottom-4 left-4 text-[10px] text-white/40 uppercase tracking-widest space-y-1 font-mono bg-black/50 px-2.5 py-2 rounded">
+            <div className="pointer-events-none absolute bottom-4 left-4 [@media(max-height:520px)]:bottom-1.5 [@media(max-height:520px)]:left-1.5 text-[10px] [@media(max-height:520px)]:text-[9px] text-white/40 uppercase tracking-widest space-y-1 [@media(max-height:520px)]:space-y-0.5 font-mono bg-black/50 px-2.5 py-2 [@media(max-height:520px)]:px-1.5 [@media(max-height:520px)]:py-1 rounded">
               {controlHints.map((hintLine, idx) => (
                 <p key={idx}>{hintLine}</p>
               ))}
@@ -704,7 +712,7 @@ export default function PlayAreaView({ onBack, selectedGoat, selectedRider }: Pl
         )}
       </main>
 
-      <footer className="p-4 text-center text-white/20 text-[10px] uppercase tracking-widest font-mono">
+      <footer className="p-4 [@media(max-height:860px)]:py-1.5 [@media(max-height:520px)]:hidden text-center text-white/20 text-[10px] uppercase tracking-widest font-mono shrink-0">
         High-Fidelity N64 Simulation Mode
       </footer>
     </div>

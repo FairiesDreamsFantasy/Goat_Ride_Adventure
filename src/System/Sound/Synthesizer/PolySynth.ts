@@ -39,12 +39,23 @@ export class Voice {
     this.oscillator.frequency.setValueAtTime(freq, now);
     this.oscillator.connect(this.gain);
 
+    const safePeak = Math.max(0.002, volume);
     this.gain.gain.cancelScheduledValues(now);
     // Smooth fade-in and smooth envelope release
-    this.gain.gain.setValueAtTime(this.gain.gain.value, now);
-    this.gain.gain.linearRampToValueAtTime(volume, now + 0.05);
+    this.gain.gain.setValueAtTime(Math.max(0.0001, this.gain.gain.value), now);
+    this.gain.gain.linearRampToValueAtTime(safePeak, now + 0.05);
     this.gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
-    
+
+    const activeOsc = this.oscillator;
+    activeOsc.onended = () => {
+      try {
+        activeOsc.disconnect();
+      } catch {}
+      if (this.oscillator === activeOsc) {
+        this.oscillator = null;
+      }
+    };
+
     this.oscillator.start(now);
     this.oscillator.stop(now + duration);
 
@@ -52,12 +63,6 @@ export class Voice {
     this.releaseTimer = setTimeout(() => { 
       this.active = false;
       this.releaseTimer = null;
-      if (this.oscillator) {
-        try {
-          this.oscillator.disconnect();
-        } catch (e) {}
-        this.oscillator = null;
-      }
     }, duration * 1000);
   }
 

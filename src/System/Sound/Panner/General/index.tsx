@@ -2,6 +2,8 @@
  * Audio Panner General Module
  */
 
+import { sharedSoundRuntimePipeline } from '../../DSP/Runtimes';
+
 export interface PannerConfig {
   panningModel: PanningModelType;
   distanceModel: DistanceModelType;
@@ -22,6 +24,7 @@ export class PannerEngine {
   constructor(public config: PannerConfig = DEFAULT_PANNER_CONFIG) {}
 
   calculatePosition(x: number, y: number, z: number) {
-    return { x, y, z };
+    const pan = sharedSoundRuntimePipeline.clampPan(x / 400);
+    return { x, y, z, pan };
   }
 }

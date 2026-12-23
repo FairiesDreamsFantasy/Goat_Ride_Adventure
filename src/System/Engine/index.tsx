@@ -5,3 +5,5 @@ export * from './Input';
 export * from './Assembly';
 export * from './Python';
 export * from './Rust';
+export * from './Go';
+export * from './R';

@@ -180,3 +180,5 @@ export class WebAssemblyStabilizerKernel {
     return Number.isFinite(raw) ? raw - Math.floor(raw) : 0;
   }
 }
+
+export * from './WasmAssembler';

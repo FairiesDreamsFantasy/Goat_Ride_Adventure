@@ -2,6 +2,8 @@
  * Audio Equalizer General Module
  */
 
+import { sharedSoundRuntimePipeline } from '../../DSP/Runtimes';
+
 export interface EQBand {
   frequency: number;
   q: number;
@@ -32,7 +34,11 @@ export class EqualizerEngine {
 
   applyFilter(bandIndex: number, gain: number) {
     if (this.config.bands[bandIndex]) {
-      this.config.bands[bandIndex].gain = gain;
+      this.config.bands[bandIndex].gain = Math.max(-18, Math.min(18, Number.isFinite(gain) ? gain : 0));
     }
+  }
+
+  calibrateForSurface(rt60Sec: number, hardness: number, porosity: number) {
+    return sharedSoundRuntimePipeline.smoothEnvironmentAcoustics(rt60Sec, hardness, porosity);
   }
 }

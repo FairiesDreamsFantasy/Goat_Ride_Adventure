@@ -1,3 +1,5 @@
+import { sharedSoundRuntimePipeline } from '../DSP/Runtimes';
+
 export interface SpeakOptions {
   rate?: number;
   pitch?: number;
@@ -7,20 +9,31 @@ export interface SpeakOptions {
 }
 
 let activeSafetyTimer: ReturnType<typeof setTimeout> | null = null;
+let pendingSpeakTimer: ReturnType<typeof setTimeout> | null = null;
 let speechGeneration = 0;
+
+function isAppleTouchPlatform(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  if (/iPad|iPhone|iPod/i.test(ua)) return true;
+  return navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1;
+}
 
 export const cancelSpeech = () => {
   speechGeneration++;
+  sharedSoundRuntimePipeline.dispatchTtsEvent('cancel');
+  if (pendingSpeakTimer) {
+    clearTimeout(pendingSpeakTimer);
+    pendingSpeakTimer = null;
+  }
   if (activeSafetyTimer) {
     clearTimeout(activeSafetyTimer);
     activeSafetyTimer = null;
   }
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-    try {
+    sharedSoundRuntimePipeline.runSafeAudio(() => {
       window.speechSynthesis.cancel();
-    } catch {
-      // Ignore synthesis cancel errors in restricted environments
-    }
+    }, undefined);
   }
 };
 
@@ -31,6 +44,12 @@ export const speak = (text: string, onEnd?: () => void, options?: SpeakOptions) 
   }
 
   const token = ++speechGeneration;
+  let wasSpeaking = false;
+
+  if (pendingSpeakTimer) {
+    clearTimeout(pendingSpeakTimer);
+    pendingSpeakTimer = null;
+  }
 
   if (!options?.queue) {
     if (activeSafetyTimer) {
@@ -38,6 +57,7 @@ export const speak = (text: string, onEnd?: () => void, options?: SpeakOptions) 
       activeSafetyTimer = null;
     }
     try {
+      wasSpeaking = window.speechSynthesis.speaking || window.speechSynthesis.pending;
       window.speechSynthesis.cancel();
     } catch {
       // Ignore cancel errors
@@ -84,9 +104,20 @@ export const speak = (text: string, onEnd?: () => void, options?: SpeakOptions) 
     }
   }
 
-  try {
-    window.speechSynthesis.speak(utterance);
-  } catch {
-    if (onEnd) onEnd();
+  const dispatchSpeak = () => {
+    if (token !== speechGeneration) return;
+    sharedSoundRuntimePipeline.dispatchTtsEvent(`speak:${text.slice(0, 24)}`);
+    sharedSoundRuntimePipeline.runSafeAudio(() => {
+      window.speechSynthesis.speak(utterance);
+    }, undefined);
+  };
+
+  if (wasSpeaking && isAppleTouchPlatform()) {
+    pendingSpeakTimer = setTimeout(() => {
+      pendingSpeakTimer = null;
+      dispatchSpeak();
+    }, 35);
+  } else {
+    dispatchSpeak();
   }
 };

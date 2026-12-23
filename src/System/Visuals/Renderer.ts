@@ -17,6 +17,8 @@ import {
   PIXELATION_PROFILES,
   DOT_MATRIX_DATA
 } from '../AI/In-Game/Category/Visuals/Animations';
+import { sharedResolutionRuntimePipeline } from './Resolution/Runtimes';
+import { sharedAnimationRuntimePipeline } from './Animations/Runtimes';
 
 export interface RenderOptions {
   viewMode?: ViewMode;
@@ -28,6 +30,82 @@ export interface RenderOptions {
 }
 
 let pixelOffscreenCanvas: HTMLCanvasElement | null = null;
+
+interface CachedCanvasLayout {
+  cssWidth: number;
+  cssHeight: number;
+  dpr: number;
+  dirty: boolean;
+}
+
+const canvasLayoutCache = new WeakMap<HTMLCanvasElement, CachedCanvasLayout>();
+const observedCanvases = new WeakSet<HTMLCanvasElement>();
+
+function getCachedCanvasLayout(canvas: HTMLCanvasElement): { cssWidth: number; cssHeight: number; dpr: number } {
+  let cached = canvasLayoutCache.get(canvas);
+
+  if (typeof window !== 'undefined' && !observedCanvases.has(canvas)) {
+    observedCanvases.add(canvas);
+    const markDirty = () => {
+      const entry = canvasLayoutCache.get(canvas);
+      if (entry) entry.dirty = true;
+    };
+    if (typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver(markDirty);
+      ro.observe(canvas);
+    }
+    window.addEventListener('resize', markDirty, { passive: true });
+    window.addEventListener('orientationchange', markDirty, { passive: true });
+  }
+
+  if (!cached || cached.dirty) {
+    const rect = canvas.getBoundingClientRect();
+    const rawDpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
+    sharedResolutionRuntimePipeline.notifyResize(rect.width || 800, rect.height || 500, rawDpr);
+    const resolved = sharedResolutionRuntimePipeline.resolveSurface(
+      rect.width || 800,
+      rect.height || 500,
+      rawDpr
+    );
+    cached = {
+      cssWidth: resolved.cssWidth,
+      cssHeight: resolved.cssHeight,
+      dpr: resolved.dpr,
+      dirty: false
+    };
+    canvasLayoutCache.set(canvas, cached);
+  }
+
+  return cached;
+}
+
+function drawRoundedRectPath(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+) {
+  const maybeRoundRect = (ctx as CanvasRenderingContext2D & {
+    roundRect?: (x: number, y: number, w: number, h: number, radii?: number | number[]) => void;
+  }).roundRect;
+  if (typeof maybeRoundRect === 'function') {
+    maybeRoundRect.call(ctx, x, y, w, h, r);
+    return;
+  }
+  const radius = Math.min(r, w / 2, h / 2);
+  ctx.moveTo(x + radius, y);
+  ctx.lineTo(x + w - radius, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
+  ctx.lineTo(x + w, y + h - radius);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+  ctx.lineTo(x + radius, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
+  ctx.lineTo(x, y + radius);
+  ctx.quadraticCurveTo(x, y, x + radius, y);
+  ctx.closePath();
+}
 
 function resolveVisualPrefs(options: RenderOptions): VisualPreferences {
   if (options.visualPreferences) {
@@ -101,12 +179,24 @@ function computeVisualGaitMotion(player: PlayerState, frameCount: number, amplit
   const gaitEval = evaluateBiometricGoatGait(player.characteristics, player.speed, player.rider);
   const airAttenuation = player.isJumping ? 0.25 : 1.0;
   const speedNorm = Math.min(1.4, player.speed / 3.5);
-  const headBob =
+  const rawHeadBob =
     Math.sin(phaseRad) * amplitudePx * gaitEval.headBobAmplitudeMultiplier * speedNorm * airAttenuation;
-  const bodySway =
+  const rawBodySway =
     Math.cos(phaseRad * 0.5) * (amplitudePx * 0.62) * gaitEval.headBobAmplitudeMultiplier * speedNorm * airAttenuation;
-  const legSwing = Math.sin(phaseRad) * gaitEval.legSwingRadians * 2.2 * (player.speed > 0.02 ? airAttenuation : 0);
-  return { headBob, bodySway, legSwing };
+  const rawLegSwing = Math.sin(phaseRad) * gaitEval.legSwingRadians * 2.2 * (player.speed > 0.02 ? airAttenuation : 0);
+
+  const stabilized = sharedAnimationRuntimePipeline.stabilizePlayerPose(
+    rawHeadBob,
+    rawBodySway,
+    rawLegSwing,
+    player.rotation,
+    frameCount
+  );
+  return {
+    headBob: stabilized.headBob,
+    bodySway: stabilized.bodySway,
+    legSwing: stabilized.legSwing
+  };
 }
 
 function drawRiderOverlay(
@@ -133,7 +223,7 @@ function drawRiderOverlay(
   // Shoulders / Torso seen from rear-mounted rider camera
   ctx.fillStyle = jacketColor;
   ctx.beginPath();
-  ctx.roundRect(-48, -68, 96, 95, 22);
+  drawRoundedRectPath(ctx, -48, -68, 96, 95, 22);
   ctx.fill();
   ctx.strokeStyle = 'rgba(255,255,255,0.22)';
   ctx.lineWidth = 2;
@@ -175,18 +265,15 @@ export function renderFrame(
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
 
-  const rect = canvas.getBoundingClientRect();
-  const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
-  const targetWidth = Math.max(1, Math.floor(rect.width * dpr));
-  const targetHeight = Math.max(1, Math.floor(rect.height * dpr));
+  const { cssWidth: w, cssHeight: h, dpr } = getCachedCanvasLayout(canvas);
+  const targetWidth = Math.max(1, Math.floor(w * dpr));
+  const targetHeight = Math.max(1, Math.floor(h * dpr));
 
   if (canvas.width !== targetWidth || canvas.height !== targetHeight) {
     canvas.width = targetWidth;
     canvas.height = targetHeight;
   }
 
-  const w = rect.width || 800;
-  const h = rect.height || 500;
   const visualMode: VisualMode = options.visualMode || 'standard';
   const visualPrefs = resolveVisualPrefs(options);
   const viewMode: ViewMode = options.viewMode || player.viewMode || 'POV';
@@ -196,22 +283,25 @@ export function renderFrame(
   ctx.scale(dpr, dpr);
 
   // Apply canvas filter strictly from VisualPreferences colorMode (Pixelations stays Full Color by default!)
-  if (visualPrefs.colorMode === 'grayscale') {
-    ctx.filter = 'grayscale(100%) contrast(115%)';
-  } else if (visualPrefs.colorMode === 'high_contrast') {
-    ctx.filter = 'contrast(165%) saturate(135%) brightness(108%)';
-  } else if (visualPrefs.colorMode === 'monochrome') {
-    if (visualPrefs.monochromeVariant === 'p1_green_phosphor') {
-      ctx.filter = 'grayscale(100%) sepia(100%) hue-rotate(70deg) saturate(260%) contrast(120%)';
-    } else if (visualPrefs.monochromeVariant === 'amber_crt') {
-      ctx.filter = 'grayscale(100%) sepia(100%) hue-rotate(8deg) saturate(300%) contrast(118%)';
-    } else if (visualPrefs.monochromeVariant === 'paper_white') {
-      ctx.filter = 'grayscale(100%) contrast(115%) brightness(112%) sepia(14%)';
-    } else {
-      ctx.filter = 'grayscale(100%) contrast(210%) brightness(108%)';
+  const hasFilterSupport = 'filter' in ctx;
+  if (hasFilterSupport) {
+    if (visualPrefs.colorMode === 'grayscale') {
+      ctx.filter = 'grayscale(100%) contrast(115%)';
+    } else if (visualPrefs.colorMode === 'high_contrast') {
+      ctx.filter = 'contrast(165%) saturate(135%) brightness(108%)';
+    } else if (visualPrefs.colorMode === 'monochrome') {
+      if (visualPrefs.monochromeVariant === 'p1_green_phosphor') {
+        ctx.filter = 'grayscale(100%) sepia(100%) hue-rotate(70deg) saturate(260%) contrast(120%)';
+      } else if (visualPrefs.monochromeVariant === 'amber_crt') {
+        ctx.filter = 'grayscale(100%) sepia(100%) hue-rotate(8deg) saturate(300%) contrast(118%)';
+      } else if (visualPrefs.monochromeVariant === 'paper_white') {
+        ctx.filter = 'grayscale(100%) contrast(115%) brightness(112%) sepia(14%)';
+      } else {
+        ctx.filter = 'grayscale(100%) contrast(210%) brightness(108%)';
+      }
+    } else if (ctx.filter !== 'none') {
+      ctx.filter = 'none';
     }
-  } else {
-    ctx.filter = 'none';
   }
 
   // Scientific Path Curvature — always computed relative to player.z so road/obstacles stay locked together

@@ -14,6 +14,7 @@ import {
   getDomElementByIdSafe,
   queryFocusableDescendants
 } from '../../General';
+import { sharedDomRuntimePipeline } from '../Runtimes';
 
 export interface DomFocusSnapshot {
   elementId: string | null;
@@ -41,6 +42,7 @@ export class DomFocusCoordinator {
       tagName: active?.tagName || null,
       timestampMs: Date.now()
     };
+    sharedDomRuntimePipeline.recordFocus(snap);
     this.focusHistory.push(snap);
     if (this.focusHistory.length > this.MAX_HISTORY) {
       this.focusHistory.shift();
@@ -106,8 +108,11 @@ export class DomScrollLockController {
 
   static acquire(id: string, reason: string): DomScrollLockTicket {
     const ticket: DomScrollLockTicket = { id, reason, acquiredAtMs: Date.now() };
+    const currentOverflow =
+      typeof document !== 'undefined' && document.body ? document.body.style.overflow : null;
+    sharedDomRuntimePipeline.acquireScrollLock(id, currentOverflow);
     if (this.activeLocks.size === 0 && typeof document !== 'undefined' && document.body) {
-      this.previousBodyOverflow = document.body.style.overflow;
+      this.previousBodyOverflow = currentOverflow;
       document.body.style.overflow = 'hidden';
     }
     this.activeLocks.set(id, ticket);
@@ -116,10 +121,13 @@ export class DomScrollLockController {
 
   static release(id: string): boolean {
     const removed = this.activeLocks.delete(id);
+    const lockRes = sharedDomRuntimePipeline.releaseScrollLock(id);
     if (this.activeLocks.size === 0 && typeof document !== 'undefined' && document.body) {
       if (this.previousBodyOverflow !== null) {
         document.body.style.overflow = this.previousBodyOverflow;
         this.previousBodyOverflow = null;
+      } else if (lockRes.ok && lockRes.value.shouldRestoreBody) {
+        document.body.style.overflow = lockRes.value.restoreOverflow;
       } else {
         document.body.style.overflow = '';
       }

@@ -11,10 +11,16 @@ createRoot(document.getElementById('root')!).render(
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').then(registration => {
-      console.log('SW registered: ', registration);
-    }).catch(registrationError => {
-      console.log('SW registration failed: ', registrationError);
-    });
+    fetch('/sw.js', { method: 'HEAD' })
+      .then(res => {
+        const contentType = res.headers.get('content-type') || '';
+        if (res.ok && contentType.includes('javascript')) {
+          return navigator.serviceWorker.register('/sw.js');
+        }
+        return null;
+      })
+      .catch(() => {
+        // Skip registration when optional service worker script is absent
+      });
   });
 }

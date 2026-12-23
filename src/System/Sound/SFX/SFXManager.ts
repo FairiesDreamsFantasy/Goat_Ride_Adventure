@@ -11,6 +11,7 @@ import {
   computeGoatBiometricModel,
   computeRiderBiometricModel
 } from '../../Engine/Science/Physics/General';
+import { sharedSoundRuntimePipeline } from '../DSP/Runtimes';
 
 export class SFXManager {
   private static ctx: AudioContext | null = null;
@@ -84,8 +85,37 @@ export class SFXManager {
     }
   }
 
+  private static cleanupOnEnd(triggerNode: AudioScheduledSourceNode, nodes: AudioNode[], trackedVoice: boolean = false) {
+    triggerNode.onended = () => {
+      if (trackedVoice) {
+        sharedSoundRuntimePipeline.releaseVoice();
+      }
+      nodes.forEach(node => {
+        try {
+          node.disconnect();
+        } catch {}
+      });
+    };
+  }
+
+  private static createPannerSafe(ctx: AudioContext, pan: number, time: number): AudioNode | null {
+    const clampedPan = sharedSoundRuntimePipeline.clampPan(pan);
+    if (typeof ctx.createStereoPanner === 'function') {
+      const panner = ctx.createStereoPanner();
+      panner.pan.setValueAtTime(clampedPan, time);
+      return panner;
+    }
+    if (typeof ctx.createPanner === 'function') {
+      const panner = ctx.createPanner();
+      panner.panningModel = 'equalpower';
+      panner.setPosition(clampedPan, 0, Math.sqrt(Math.max(0, 1 - clampedPan * clampedPan)));
+      return panner;
+    }
+    return null;
+  }
+
   private static getBGMSynth() {
-    if (!this.bgmSynth) this.bgmSynth = new PolySynth(this.getCtx(), 24);
+    if (!this.bgmSynth) this.bgmSynth = new PolySynth(this.getCtx(), 32);
     this.bgmSynth.setDestination(this.reverbNode || this.getMasterOutput());
     return this.bgmSynth;
   }
@@ -155,13 +185,20 @@ export class SFXManager {
 
     // Derive continuous Sabine reverberation amount & early reflection delay from absorption + enclosure openness
     const enclosureFactor = 1.0 - surface.openness * 0.65;
-    const reverbAmount = Math.max(0.08, Math.min(0.55, (1 - acousticCfg.absorptionCoefficient) * 0.52 * enclosureFactor));
+    const rawReverbAmount = Math.max(0.08, Math.min(0.55, (1 - acousticCfg.absorptionCoefficient) * 0.52 * enclosureFactor));
+    const rSmoothed = sharedSoundRuntimePipeline.smoothEnvironmentAcoustics(
+      acousticCfg.rt60DecaySec,
+      surface.hardness,
+      surface.porosity
+    );
+    const reverbAmount = (rawReverbAmount + rSmoothed.recommendedWetGain) * 0.5;
     const delayTime = Math.max(
       0.06,
       Math.min(0.45, (acousticCfg.reflectionDelayMs / 1000) * (0.75 + 0.5 * surface.openness))
     );
 
     this.reverbGain!.gain.setTargetAtTime(reverbAmount, now, 0.1);
+    this.reverbFeedback?.gain.setTargetAtTime(rSmoothed.recommendedFeedback, now, 0.1);
     this.reverbNode!.delayTime.setTargetAtTime(delayTime, now, 0.1);
 
     if (this.bgmSynth) {
@@ -222,19 +259,23 @@ export class SFXManager {
       g.gain.linearRampToValueAtTime(volume, now + 0.05);
       g.gain.exponentialRampToValueAtTime(0.001, now + duration);
 
+      let filterNode: BiquadFilterNode | null = null;
       if (filterFreq && filterType) {
-        const filter = ctx.createBiquadFilter();
-        filter.type = filterType;
-        filter.frequency.setValueAtTime(filterFreq, now);
-        filter.Q.setValueAtTime(filterQ, now);
-        osc.connect(filter);
-        filter.connect(g);
+        filterNode = ctx.createBiquadFilter();
+        filterNode.type = filterType;
+        filterNode.frequency.setValueAtTime(filterFreq, now);
+        filterNode.Q.setValueAtTime(filterQ, now);
+        osc.connect(filterNode);
+        filterNode.connect(g);
       } else {
         osc.connect(g);
       }
 
       g.connect(masterOut);
       if (this.reverbNode) g.connect(this.reverbNode);
+
+      const nodesToClean: AudioNode[] = filterNode ? [osc, fm, fmGain, filterNode, g] : [osc, fm, fmGain, g];
+      this.cleanupOnEnd(osc, nodesToClean);
 
       osc.start();
       fm.start();
@@ -268,6 +309,7 @@ export class SFXManager {
     gain.gain.linearRampToValueAtTime(0.001, now + 0.2);
     osc.connect(gain);
     gain.connect(this.getMasterOutput());
+    this.cleanupOnEnd(osc, [osc, gain]);
     osc.start();
     osc.stop(now + 0.2);
   }
@@ -296,6 +338,7 @@ export class SFXManager {
     osc2.connect(gain);
     gain.connect(masterOut);
     if (this.reverbNode) gain.connect(this.reverbNode);
+    this.cleanupOnEnd(osc, [osc, osc2, gain]);
 
     osc.start();
     osc2.start();
@@ -321,6 +364,7 @@ export class SFXManager {
 
     osc.connect(gain);
     gain.connect(this.getMasterOutput());
+    this.cleanupOnEnd(osc, [osc, gain]);
     osc.start();
     osc.stop(now + (isGo ? 0.3 : 0.16));
   }
@@ -333,22 +377,26 @@ export class SFXManager {
 
     const binaural = calculateBinauralGains(pan);
     const osc = ctx.createOscillator();
-    const panner = ctx.createStereoPanner();
+    const panner = this.createPannerSafe(ctx, binaural.pan, now);
     const gain = ctx.createGain();
 
     osc.type = 'sine';
     const freq = Math.max(160, 420 - (absDz * 0.22));
     osc.frequency.setValueAtTime(freq, now);
 
-    panner.pan.setValueAtTime(binaural.pan, now);
-
     const energyNorm = Math.max(binaural.leftGain, binaural.rightGain);
     const vol = Math.max(0.01, Math.min(0.24, 0.2 * (1 - absDz / 1000) * energyNorm));
     gain.gain.setValueAtTime(vol, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
 
-    osc.connect(panner);
-    panner.connect(gain);
+    if (panner) {
+      osc.connect(panner);
+      panner.connect(gain);
+      this.cleanupOnEnd(osc, [osc, panner, gain]);
+    } else {
+      osc.connect(gain);
+      this.cleanupOnEnd(osc, [osc, gain]);
+    }
     gain.connect(this.getMasterOutput());
 
     osc.start();
@@ -357,10 +405,12 @@ export class SFXManager {
 
   static playAmbient(freq: number) {
     const synth = this.getBGMSynth();
-    synth.playNote(freq, 'sine', 6.0, 0.045);
+    synth.playNote(freq, 'sine', 3.0, 0.045);
     if (freq < 150) {
-      synth.playNote(freq * 1.5, 'sine', 4.0, 0.02);
-      synth.playNote(freq * 2.0, 'sine', 3.0, 0.012);
+      synth.playNote(freq * 1.5, 'sine', 2.4, 0.02);
+      if (freq < 100) {
+        synth.playNote(freq * 2.0, 'sine', 2.0, 0.012);
+      }
     }
   }
 
@@ -414,12 +464,23 @@ export class SFXManager {
     const thumpVol = Math.max(0.2, Math.min(0.95, (0.45 + 0.42 * surface.hardness) * clampedScale));
     const noiseVol = Math.max(0.15, Math.min(0.85, (0.30 + 0.48 * (1 - acousticCfg.highFrequencyDampening * 0.5)) * clampedScale));
 
+    const voicePrep = sharedSoundRuntimePipeline.prepareVoice(
+      'gallop',
+      calibratedPitch,
+      thumpVol,
+      0,
+      decay,
+      t,
+      ctx.sampleRate
+    );
+    if (!voicePrep.allowed) return;
+
     const thump = ctx.createOscillator();
     const thumpGain = ctx.createGain();
     thump.type = 'sine';
-    thump.frequency.setValueAtTime(calibratedPitch, t);
-    thump.frequency.exponentialRampToValueAtTime(Math.max(14, calibratedPitch * 0.22), t + decay);
-    thumpGain.gain.setValueAtTime(thumpVol, t);
+    thump.frequency.setValueAtTime(voicePrep.params.frequencyHz, t);
+    thump.frequency.exponentialRampToValueAtTime(Math.max(14, voicePrep.params.frequencyHz * 0.22), t + decay);
+    thumpGain.gain.setValueAtTime(voicePrep.params.gain, t);
     thumpGain.gain.exponentialRampToValueAtTime(0.001, t + decay);
     thump.connect(thumpGain);
     thumpGain.connect(masterOut);
@@ -441,8 +502,16 @@ export class SFXManager {
     gain.connect(masterOut);
     if (this.reverbNode) gain.connect(this.reverbNode);
 
+    this.cleanupOnEnd(thump, [thump, thumpGain], true);
+    this.cleanupOnEnd(noise, [noise, filter, gain]);
+
+    const maxNoiseOffset = Math.max(0, noiseBuffer.duration - noiseDecay - 0.05);
+    const clampedOffset = sharedSoundRuntimePipeline.clampNoiseOffset(
+      Math.min(maxNoiseOffset, Math.random() * 1.5),
+      noiseBuffer.duration
+    );
     thump.start(t);
-    noise.start(t, Math.random() * 1.8);
+    noise.start(t, clampedOffset);
     thump.stop(t + decay);
     noise.stop(t + noiseDecay + 0.01);
   }
@@ -463,6 +532,7 @@ export class SFXManager {
       osc.connect(gain);
       gain.connect(masterOut);
       if (this.reverbNode) gain.connect(this.reverbNode);
+      this.cleanupOnEnd(osc, [osc, gain]);
       osc.start();
       osc.stop(now + 0.15);
     } else if (comboCount === 2) {
@@ -479,6 +549,7 @@ export class SFXManager {
         osc.connect(gain);
         gain.connect(masterOut);
         if (this.reverbNode) gain.connect(this.reverbNode);
+        this.cleanupOnEnd(osc, [osc, gain]);
         osc.start(t);
         osc.stop(t + 0.15);
       });
@@ -495,6 +566,7 @@ export class SFXManager {
         osc.connect(gain);
         gain.connect(masterOut);
         if (this.reverbNode) gain.connect(this.reverbNode);
+        this.cleanupOnEnd(osc, [osc, gain]);
         osc.start(t);
         osc.stop(t + 0.2);
       });
@@ -514,22 +586,28 @@ export class SFXManager {
       filter.connect(gain);
       gain.connect(masterOut);
       if (this.reverbNode) gain.connect(this.reverbNode);
+      this.cleanupOnEnd(osc, [osc, filter, gain]);
       osc.start();
       osc.stop(now + 0.25);
     } else {
       [523.25, 659.25, 783.99, 987.77, 1046.5].forEach((f, i) => {
         const osc = ctx.createOscillator();
-        const panner = ctx.createStereoPanner();
-        const gain = ctx.createGain();
         const t = now + i * 0.05;
+        const panner = this.createPannerSafe(ctx, -0.5 + (i * 0.25), t);
+        const gain = ctx.createGain();
         osc.type = i % 2 === 0 ? 'sine' : 'triangle';
         osc.frequency.setValueAtTime(f, t);
-        panner.pan.setValueAtTime(-0.5 + (i * 0.25), t);
         gain.gain.setValueAtTime(0, t);
         gain.gain.linearRampToValueAtTime(0.45, t + 0.02);
         gain.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
-        osc.connect(panner);
-        panner.connect(gain);
+        if (panner) {
+          osc.connect(panner);
+          panner.connect(gain);
+          this.cleanupOnEnd(osc, [osc, panner, gain]);
+        } else {
+          osc.connect(gain);
+          this.cleanupOnEnd(osc, [osc, gain]);
+        }
         gain.connect(masterOut);
         if (this.reverbNode) gain.connect(this.reverbNode);
         osc.start(t);
@@ -615,6 +693,7 @@ export class SFXManager {
       osc.connect(g);
       g.connect(masterOut);
       if (this.reverbNode) g.connect(this.reverbNode);
+      this.cleanupOnEnd(osc, [osc, g]);
 
       osc.start(time);
       osc.stop(time + 0.5);
@@ -642,6 +721,7 @@ export class SFXManager {
     osc.connect(gain);
     osc2.connect(gain);
     gain.connect(this.getMasterOutput());
+    this.cleanupOnEnd(osc, [osc, osc2, gain]);
 
     osc.start();
     osc2.start();
