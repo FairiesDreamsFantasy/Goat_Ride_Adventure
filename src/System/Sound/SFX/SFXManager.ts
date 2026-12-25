@@ -185,20 +185,21 @@ export class SFXManager {
 
     // Derive continuous Sabine reverberation amount & early reflection delay from absorption + enclosure openness
     const enclosureFactor = 1.0 - surface.openness * 0.65;
-    const rawReverbAmount = Math.max(0.08, Math.min(0.55, (1 - acousticCfg.absorptionCoefficient) * 0.52 * enclosureFactor));
-    const rSmoothed = sharedSoundRuntimePipeline.smoothEnvironmentAcoustics(
-      acousticCfg.rt60DecaySec,
-      surface.hardness,
-      surface.porosity
-    );
-    const reverbAmount = (rawReverbAmount + rSmoothed.recommendedWetGain) * 0.5;
+    const reverbAmount = Math.max(0.08, Math.min(0.55, (1 - acousticCfg.absorptionCoefficient) * 0.52 * enclosureFactor));
     const delayTime = Math.max(
       0.06,
       Math.min(0.45, (acousticCfg.reflectionDelayMs / 1000) * (0.75 + 0.5 * surface.openness))
     );
 
+    // Keep RAcousticFieldModeler strictly observational so it never overrides calibrated Sabine profiles
+    sharedSoundRuntimePipeline.smoothEnvironmentAcoustics(
+      acousticCfg.rt60DecaySec,
+      surface.hardness,
+      surface.porosity
+    );
+
     this.reverbGain!.gain.setTargetAtTime(reverbAmount, now, 0.1);
-    this.reverbFeedback?.gain.setTargetAtTime(rSmoothed.recommendedFeedback, now, 0.1);
+    this.reverbFeedback?.gain.setTargetAtTime(0.38, now, 0.1);
     this.reverbNode!.delayTime.setTargetAtTime(delayTime, now, 0.1);
 
     if (this.bgmSynth) {
@@ -405,12 +406,10 @@ export class SFXManager {
 
   static playAmbient(freq: number) {
     const synth = this.getBGMSynth();
-    synth.playNote(freq, 'sine', 3.0, 0.045);
+    synth.playNote(freq, 'sine', 6.0, 0.045);
     if (freq < 150) {
-      synth.playNote(freq * 1.5, 'sine', 2.4, 0.02);
-      if (freq < 100) {
-        synth.playNote(freq * 2.0, 'sine', 2.0, 0.012);
-      }
+      synth.playNote(freq * 1.5, 'sine', 4.0, 0.02);
+      synth.playNote(freq * 2.0, 'sine', 3.0, 0.012);
     }
   }
 

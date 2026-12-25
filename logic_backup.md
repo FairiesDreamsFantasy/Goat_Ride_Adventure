@@ -83,3 +83,9 @@ Goat Ride Adventure is an advanced, scientifically-grounded 3D riding simulation
 - `Assets/CSS/style.css` & `Assets/CSS/index.html`
 - Unused `public/portable/` removed on user confirmation so `dist/` ships strictly the compiled bundle.
 - `public/AGENTS.md` and `public/Goat_Ride_Adventure/AGENTS.md` shields prevent bundle zeroing out without case collisions while `vite.config.ts` strips non-bundle copies from `dist/` and mirrors verified `dist/` builds into `public/Goat_Ride_Adventure/` for zero-Node `main` deployment via `.cpanel.yml` + `scripts/cpanel-deploy.sh`.
+
+## Polyglot WebAssembly v1 Linear-Memory Kernels (`C11`, `C++20`, `C#`, & `WebAssembly`)
+- `WasmAssembler.ts` compiles valid WebAssembly v1 binaries with exported `WebAssembly.Memory`, globals, loops, cross-function calls, memory load/store ops, and pure-WASM `sin`/`cos`/`exp`/`ln`.
+- `PolyglotMathWasm.ts` <-> `math_science_kernel.c` (FNV-1a checksums, transcendental math, Froude biomechanics wired into `GallopAcoustics.ts` & `CWebAssemblyMathBridge`).
+- `PolyglotGraphicsWasm.ts` <-> `graphics_audio_kernel.cpp` / `MathScienceKernel.cs` (path curvature, single & batch 3D projection, gait pose kinematics wired into `Renderer.ts`, `CppWasmBatchProjector`, & `CSharpWasmComputeBridge`).
+- `PolyglotSoundWasm.ts` <-> `graphics_audio_kernel.cpp` / `MathScienceKernel.cs` (Sabine RT60, binaural panning, Doppler shift, Direct Form II Transposed Biquad, soft-clip limiter, procedural hoof-clop PCM synthesis wired into `ReverberationEngine.ts`, `BinauralPanner.ts`, & `Sound/DSP/Runtimes/{C,WebAssembly}.ts`). `SFXManager.ts` preserves exact pre-polyglot (`db759b77`) `setupReverb` (Sabine wet gain + fixed `0.38` feedback; `RAcousticFieldModeler` observational only with `[0.05, 20.0] s` range), `playAmbient` (`6.0/4.0/3.0 s`, octave for `freq < 150`), and full bandpass `playClop` synthesis.

@@ -13,7 +13,7 @@ export class RAcousticFieldModeler {
     recommendedFeedback: number;
     eqTiltDb: number;
   } {
-    const cleanRt60 = Number.isFinite(rt60Sec) ? Math.max(0.05, Math.min(2.5, rt60Sec)) : 0.25;
+    const cleanRt60 = Number.isFinite(rt60Sec) ? Math.max(0.05, Math.min(20.0, rt60Sec)) : 0.25;
     this.rt60History.push(cleanRt60);
     if (this.rt60History.length > 12) {
       this.rt60History.shift();

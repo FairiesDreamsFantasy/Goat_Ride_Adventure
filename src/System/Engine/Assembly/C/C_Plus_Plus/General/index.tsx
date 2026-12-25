@@ -5,6 +5,14 @@
  */
 
 import { sanitizeIeee754Scalar } from '../../General';
+import {
+  sharedPolyglotGraphicsWasm,
+  type WasmGaitPose
+} from '../../../Web_Assembly/General/PolyglotGraphicsWasm';
+import {
+  sharedPolyglotSoundWasm,
+  type WasmLimiterStats
+} from '../../../Web_Assembly/General/PolyglotSoundWasm';
 
 export interface CppKinematicStabilizationResult {
   x: number;
@@ -188,4 +196,117 @@ export function clampLaneVelocityCpp(
     rotation: cleanRot,
     lateralClamped
   };
+}
+
+/**
+ * C++20 <-> WebAssembly v1 Batch 3D Projector mirroring `graphics_audio_kernel.cpp`.
+ * Reuses a pre-allocated Float64Array output view to eliminate per-frame GC churn.
+ */
+export class CppWasmBatchProjector {
+  private readonly outScratch: Float64Array;
+
+  constructor(maxPoints: number = 256) {
+    const cap = Math.max(8, Math.min(sharedPolyglotGraphicsWasm.getMaxBatchSize(), Math.floor(maxPoints)));
+    this.outScratch = new Float64Array(cap * 6);
+  }
+
+  public isWasmActive(): boolean {
+    return sharedPolyglotGraphicsWasm.isActive();
+  }
+
+  public projectBatch(
+    xyzPoints: Float64Array,
+    count: number,
+    playerX: number,
+    playerZ: number,
+    level: number,
+    fov: number,
+    maxDist: number,
+    horizonYOffset: number = 0
+  ): { visibleCount: number; output: Float64Array } {
+    return sharedPolyglotGraphicsWasm.projectBatch(
+      xyzPoints,
+      count,
+      playerX,
+      playerZ,
+      level,
+      fov,
+      maxDist,
+      horizonYOffset,
+      this.outScratch
+    );
+  }
+
+  public computeGaitPose(
+    phaseRad: number,
+    amplitudePx: number,
+    headBobMul: number,
+    speedNorm: number,
+    legSwingRad: number,
+    airAtten: number,
+    stumbleTimer: number,
+    stumbleMax: number
+  ): WasmGaitPose {
+    return sharedPolyglotGraphicsWasm.computeGaitPose(
+      phaseRad,
+      amplitudePx,
+      headBobMul,
+      speedNorm,
+      legSwingRad,
+      airAtten,
+      stumbleTimer,
+      stumbleMax
+    );
+  }
+}
+
+/**
+ * C++20 <-> WebAssembly v1 Audio DSP Processor mirroring `graphics_audio_kernel.cpp`.
+ * Executes Direct Form II Transposed Biquad filtering, soft-clip limiting,
+ * and procedural hoof-clop PCM synthesis in shared WebAssembly linear memory.
+ */
+export class CppWasmAudioProcessor {
+  private readonly biquadState = { z1: 0, z2: 0 };
+
+  public isWasmActive(): boolean {
+    return sharedPolyglotSoundWasm.isActive();
+  }
+
+  public resetFilterState(): void {
+    this.biquadState.z1 = 0;
+    this.biquadState.z2 = 0;
+  }
+
+  public applyBiquad(
+    samples: Float32Array,
+    b0: number,
+    b1: number,
+    b2: number,
+    a1: number,
+    a2: number
+  ): Float32Array {
+    return sharedPolyglotSoundWasm.processBiquad(samples, b0, b1, b2, a1, a2, this.biquadState);
+  }
+
+  public limitSamples(samples: Float32Array, drive: number = 1.0): WasmLimiterStats {
+    return sharedPolyglotSoundWasm.limitPcm(samples, drive);
+  }
+
+  public synthesizeHoofClop(
+    sampleCount: number,
+    sampleRate: number,
+    startFreqHz: number,
+    decaySec: number,
+    hardness: number,
+    seed: number = 0x12345678
+  ): Float32Array {
+    return sharedPolyglotSoundWasm.synthHoofClop(
+      sampleCount,
+      sampleRate,
+      startFreqHz,
+      decaySec,
+      hardness,
+      seed
+    );
+  }
 }

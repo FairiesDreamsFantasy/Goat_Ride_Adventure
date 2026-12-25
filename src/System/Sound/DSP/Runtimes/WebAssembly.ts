@@ -1,9 +1,11 @@
 import {
   buildWasmV1Module,
   instantiateWasmV1Exports,
+  sharedPolyglotSoundWasm,
   WASM_OP,
   WASM_VALTYPE,
-  encodeF64Le
+  encodeF64Le,
+  type WasmLimiterStats
 } from '../../../Engine/Assembly/Web_Assembly/General';
 
 export interface SoundDspWasmExports {
@@ -104,5 +106,55 @@ export class AudioDspWasmKernel {
     }
     const s = Number.isFinite(sample) ? sample * drive : 0;
     return s / (1 + Math.abs(s));
+  }
+
+  public isPolyglotSoundWasmActive(): boolean {
+    return sharedPolyglotSoundWasm.isActive();
+  }
+
+  public sabineRT60(volumeM3: number, surfaceAreaM2: number, absorptionAlpha: number): number {
+    return sharedPolyglotSoundWasm.sabineRT60(volumeM3, surfaceAreaM2, absorptionAlpha);
+  }
+
+  public binauralGains(pan: number): { leftGain: number; rightGain: number; pan: number } {
+    return sharedPolyglotSoundWasm.binauralGains(pan);
+  }
+
+  public dopplerFreq(baseFreq: number, sourceVelToward: number, soundSpeed: number = 343): number {
+    return sharedPolyglotSoundWasm.dopplerFreq(baseFreq, sourceVelToward, soundSpeed);
+  }
+
+  public processBiquad(
+    samples: Float32Array,
+    b0: number,
+    b1: number,
+    b2: number,
+    a1: number,
+    a2: number,
+    state?: { z1: number; z2: number }
+  ): Float32Array {
+    return sharedPolyglotSoundWasm.processBiquad(samples, b0, b1, b2, a1, a2, state);
+  }
+
+  public limitPcm(samples: Float32Array, drive: number = 1.0): WasmLimiterStats {
+    return sharedPolyglotSoundWasm.limitPcm(samples, drive);
+  }
+
+  public synthHoofClop(
+    sampleCount: number,
+    sampleRate: number,
+    startFreqHz: number,
+    decaySec: number,
+    hardness: number,
+    seed: number = 0x12345678
+  ): Float32Array {
+    return sharedPolyglotSoundWasm.synthHoofClop(
+      sampleCount,
+      sampleRate,
+      startFreqHz,
+      decaySec,
+      hardness,
+      seed
+    );
   }
 }

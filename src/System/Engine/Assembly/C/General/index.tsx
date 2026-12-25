@@ -4,6 +4,11 @@
  * FNV-1a 32-bit state checksums, IEEE-754 denormal flushing, and fixed-timestep clamping.
  */
 
+import {
+  sharedPolyglotMathWasm,
+  type FroudeGaitWasmResult
+} from '../../Web_Assembly/General/PolyglotMathWasm';
+
 export const C_DBL_DENORM_THRESHOLD = 1e-12;
 export const C_DEFAULT_ALIGNMENT_BYTES = 8;
 
@@ -172,5 +177,45 @@ export class CMemoryArena {
 
   public computeArenaChecksum(byteLength: number = this.offsetBytes): number {
     return fnv1aChecksum32(this.bytes, byteLength);
+  }
+
+  public computeWasmChecksum(byteLength: number = this.offsetBytes): number {
+    const bound = Math.max(0, Math.min(this.bytes.length, byteLength));
+    return sharedPolyglotMathWasm.fnv1a32(this.bytes, bound);
+  }
+}
+
+/**
+ * C11 <-> WebAssembly v1 Math Bridge mirroring `math_science_kernel.c`.
+ * Executes FNV-1a checksums, transcendental math, and Froude biomechanics
+ * directly inside shared WebAssembly linear memory.
+ */
+export class CWebAssemblyMathBridge {
+  public static isWasmActive(): boolean {
+    return sharedPolyglotMathWasm.isActive();
+  }
+
+  public static fnv1a32(bytes: Uint8Array, length: number = bytes.length): number {
+    return sharedPolyglotMathWasm.fnv1a32(bytes, length);
+  }
+
+  public static sin(x: number): number {
+    return sharedPolyglotMathWasm.sin(x);
+  }
+
+  public static cos(x: number): number {
+    return sharedPolyglotMathWasm.cos(x);
+  }
+
+  public static exp(x: number): number {
+    return sharedPolyglotMathWasm.exp(x);
+  }
+
+  public static ln(x: number): number {
+    return sharedPolyglotMathWasm.ln(x);
+  }
+
+  public static froudeGaitStep(legLenM: number, speedMps: number, totalMassKg: number): FroudeGaitWasmResult {
+    return sharedPolyglotMathWasm.froudeGaitStep(legLenM, speedMps, totalMassKg);
   }
 }

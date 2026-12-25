@@ -3,6 +3,8 @@
  * Spatial audio panning and angle-to-gain conversion for non-visual and sound-sensitive players.
  */
 
+import { sharedPolyglotSoundWasm } from '../../Assembly/Web_Assembly/General/PolyglotSoundWasm';
+
 export interface BinauralPanResult {
   leftGain: number;
   rightGain: number;
@@ -13,16 +15,7 @@ export interface BinauralPanResult {
  * Calculates equal-power stereo panning from directional pan factor (-1.0 to +1.0).
  */
 export function calculateBinauralGains(pan: number): BinauralPanResult {
-  const clampedPan = Math.max(-1.0, Math.min(1.0, pan));
-  // Equal power panning law
-  const angle = (clampedPan + 1.0) * 0.25 * Math.PI;
-  const leftGain = Math.cos(angle);
-  const rightGain = Math.sin(angle);
-  return {
-    leftGain,
-    rightGain,
-    pan: clampedPan
-  };
+  return sharedPolyglotSoundWasm.binauralGains(pan);
 }
 
 /**

@@ -182,3 +182,6 @@ export class WebAssemblyStabilizerKernel {
 }
 
 export * from './WasmAssembler';
+export * from './PolyglotMathWasm';
+export * from './PolyglotGraphicsWasm';
+export * from './PolyglotSoundWasm';

@@ -9,6 +9,7 @@ import {
   type GoatBiometricSpecInput,
   type RiderBiometricSpecInput
 } from '../Physics/General';
+import { sharedPolyglotMathWasm } from '../../Assembly/Web_Assembly/General/PolyglotMathWasm';
 
 export interface GallopRhythmConfig {
   strideFrequencyHz: number;
@@ -26,27 +27,16 @@ export interface GallopRhythmConfig {
 export function calculateGallopRhythm(speedMps: number, goatMassKg: number): GallopRhythmConfig {
   const safeSpeed = Math.max(0.1, Number.isFinite(speedMps) ? speedMps : 0.1);
   const safeMass = Math.max(18, Number.isFinite(goatMassKg) ? goatMassKg : 65);
-
-  // Quarter-power allometric stride scaling calibrated across small breeds to giant colossi
-  const massFactor = Math.pow(safeMass / 280.0, -0.22);
-  const speedDrive = 1.15 + 3.2 * (1 - Math.exp(-0.14 * safeSpeed));
-  const strideFrequencyHz = Math.max(0.45, Math.min(4.6, speedDrive * massFactor));
-  const periodMs = 1000.0 / strideFrequencyHz;
-
-  // Dual hoof coupling tightens smoothly from ~0.44 in slow walk toward ~0.18 in fast gallop
-  const dualFraction = 0.18 + 0.26 * Math.exp(-0.16 * safeSpeed);
-  const dualThumpOffsetMs = Math.max(42, Math.min(420, periodMs * dualFraction));
-
-  // Hoof-ground impact resonance scales inversely with M^0.28 without artificial 80 Hz floor cutoff
-  const pitchHz = Math.max(26, Math.min(180, 105 * Math.pow(280 / safeMass, 0.28)));
+  const res = sharedPolyglotMathWasm.froudeGaitStep(0.75, safeSpeed, safeMass);
+  const periodMs = res.strideFrequencyHz > 0 ? 1000.0 / res.strideFrequencyHz : 0;
 
   return {
-    strideFrequencyHz: Number(strideFrequencyHz.toFixed(4)),
+    strideFrequencyHz: Number(res.strideFrequencyHz.toFixed(4)),
     clopIntervalMs: Number(periodMs.toFixed(2)),
-    dualThumpOffsetMs: Number(dualThumpOffsetMs.toFixed(2)),
-    pitchHz: Number(pitchHz.toFixed(2)),
-    hoofSecondaryHz: Number((pitchHz * 1.11).toFixed(2)),
-    impactScale: Number(Math.max(0.45, Math.min(1.15, 0.45 + 0.55 * (1 - Math.exp(-0.15 * safeSpeed)))).toFixed(3))
+    dualThumpOffsetMs: Number(res.dualThumpOffsetMs.toFixed(2)),
+    pitchHz: Number(res.hoofFundamentalHz.toFixed(2)),
+    hoofSecondaryHz: Number((res.hoofFundamentalHz * 1.11).toFixed(2)),
+    impactScale: Number(res.impactScale.toFixed(3))
   };
 }
 

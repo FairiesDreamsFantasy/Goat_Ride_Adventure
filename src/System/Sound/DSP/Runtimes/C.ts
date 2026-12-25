@@ -1,7 +1,14 @@
-import { CMemoryArena, fnv1aChecksum32, sanitizeIeee754Scalar } from '../../../Engine/Assembly/C/General';
+import {
+  CMemoryArena,
+  sanitizeIeee754Scalar
+} from '../../../Engine/Assembly/C/General';
+import {
+  sharedPolyglotMathWasm,
+  sharedPolyglotSoundWasm
+} from '../../../Engine/Assembly/Web_Assembly/General';
 
 /**
- * C-modeled Audio DSP PCM Scratch Arena & Nyquist Clamp
+ * C-modeled Audio DSP PCM Scratch Arena & Nyquist Clamp backed by live WebAssembly linear memory.
  */
 export class CSoundDspArena {
   private readonly arena: CMemoryArena;
@@ -20,31 +27,21 @@ export class CSoundDspArena {
   }
 
   public processPcmLimiter(buffer: Float32Array, drive: number = 1.0): { peak: number; rms: number; checksum: number } {
-    const len = buffer.length;
     const safeDrive = sanitizeIeee754Scalar(drive, 1.0, 0.1, 4.0);
-    let peak = 0;
-    let sumSq = 0;
-
-    for (let i = 0; i < len; i++) {
-      const s = Number.isFinite(buffer[i]) ? buffer[i] * safeDrive : 0;
-      const clipped = s / (1 + Math.abs(s));
-      buffer[i] = clipped;
-      if (i < this.pcmScratch.length) {
-        this.pcmScratch[i] = clipped;
-      }
-      const absVal = Math.abs(clipped);
-      if (absVal > peak) peak = absVal;
-      sumSq += clipped * clipped;
+    const stats = sharedPolyglotSoundWasm.limitPcm(buffer, safeDrive);
+    const copyLen = Math.min(buffer.length, this.pcmScratch.length);
+    if (copyLen > 0) {
+      this.pcmScratch.set(buffer.subarray(0, copyLen), 0);
     }
-
-    const rms = len > 0 ? Math.sqrt(sumSq / len) : 0;
-    this.arena.writeF64(this.telemetryOffset, 0, peak);
-    this.arena.writeF64(this.telemetryOffset, 1, rms);
+    this.arena.writeF64(this.telemetryOffset, 0, stats.peak);
+    this.arena.writeF64(this.telemetryOffset, 1, stats.rms);
 
     return {
-      peak,
-      rms,
-      checksum: fnv1aChecksum32(new Uint8Array(this.pcmScratch.buffer, 0, Math.min(64, this.pcmScratch.byteLength)))
+      peak: stats.peak,
+      rms: stats.rms,
+      checksum: sharedPolyglotMathWasm.fnv1a32(
+        new Uint8Array(this.pcmScratch.buffer, 0, Math.min(64, this.pcmScratch.byteLength))
+      )
     };
   }
 }

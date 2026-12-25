@@ -19,6 +19,7 @@ import {
 } from '../AI/In-Game/Category/Visuals/Animations';
 import { sharedResolutionRuntimePipeline } from './Resolution/Runtimes';
 import { sharedAnimationRuntimePipeline } from './Animations/Runtimes';
+import { sharedPolyglotGraphicsWasm } from '../Engine/Assembly/Web_Assembly/General';
 
 export interface RenderOptions {
   viewMode?: ViewMode;
@@ -179,16 +180,21 @@ function computeVisualGaitMotion(player: PlayerState, frameCount: number, amplit
   const gaitEval = evaluateBiometricGoatGait(player.characteristics, player.speed, player.rider);
   const airAttenuation = player.isJumping ? 0.25 : 1.0;
   const speedNorm = Math.min(1.4, player.speed / 3.5);
-  const rawHeadBob =
-    Math.sin(phaseRad) * amplitudePx * gaitEval.headBobAmplitudeMultiplier * speedNorm * airAttenuation;
-  const rawBodySway =
-    Math.cos(phaseRad * 0.5) * (amplitudePx * 0.62) * gaitEval.headBobAmplitudeMultiplier * speedNorm * airAttenuation;
-  const rawLegSwing = Math.sin(phaseRad) * gaitEval.legSwingRadians * 2.2 * (player.speed > 0.02 ? airAttenuation : 0);
+  const wasmPose = sharedPolyglotGraphicsWasm.computeGaitPose(
+    phaseRad,
+    amplitudePx,
+    gaitEval.headBobAmplitudeMultiplier,
+    speedNorm,
+    gaitEval.legSwingRadians,
+    airAttenuation,
+    0,
+    0
+  );
 
   const stabilized = sharedAnimationRuntimePipeline.stabilizePlayerPose(
-    rawHeadBob,
-    rawBodySway,
-    rawLegSwing,
+    wasmPose.headBob,
+    wasmPose.bodySway,
+    wasmPose.legSwing,
     player.rotation,
     frameCount
   );
@@ -304,9 +310,8 @@ export function renderFrame(
     }
   }
 
-  // Scientific Path Curvature — always computed relative to player.z so road/obstacles stay locked together
-  const rawCurveAt = (z: number) => (level > 1 ? Math.sin(z * 0.001) * Math.min(800, level * 20) : 0);
-  const relativeCurveAt = (z: number) => rawCurveAt(z) - rawCurveAt(player.z);
+  // Scientific Path Curvature — computed in WebAssembly v1 relative to player.z so road/obstacles stay locked together
+  const relativeCurveAt = (z: number) => sharedPolyglotGraphicsWasm.curveOffset(z, player.z, level);
 
   const env = getEnvironment(level, hasApiKey);
   let cameraMode: 'normal' | 'pits' | 'tunnel' = 'normal';
@@ -853,16 +858,25 @@ export function renderFrame(
     ctx.stroke();
   }
 
-  // Draw Obstacles in 3D perspective aligned to curved track
+  // Draw Obstacles in 3D perspective via WebAssembly v1 linear-memory projection
   obstacles.forEach(obs => {
-    const dx = obs.x + relativeCurveAt(obs.z) - player.x;
-    const dz = obs.z - player.z;
+    const proj = sharedPolyglotGraphicsWasm.projectPoint(
+      obs.x,
+      h / 4,
+      obs.z,
+      player.x,
+      player.z,
+      level,
+      400,
+      2000,
+      h / 2
+    );
 
-    if (dz > 0 && dz < 2000) {
+    if (proj.visible) {
       const obstacleWidthInUnits = (obs.width || 1) * 100;
-      const perspective = 400 / dz;
-      const screenX = dx * perspective;
-      const screenY = (h / 2) - (h / 4 * perspective);
+      const perspective = proj.perspective;
+      const screenX = proj.screenX;
+      const screenY = proj.screenY;
 
       const size = 50 * perspective;
       const halfVisualWidth = (obstacleWidthInUnits / 2) * perspective;
@@ -912,15 +926,25 @@ export function renderFrame(
     }
   });
 
-  // Draw Treats aligned to curved track
+  // Draw Treats aligned to curved track via WebAssembly v1 projection
   treats.forEach(treat => {
-    const dx = treat.x + relativeCurveAt(treat.z) - player.x;
-    const dz = treat.z - player.z;
+    if (treat.collected) return;
+    const proj = sharedPolyglotGraphicsWasm.projectPoint(
+      treat.x,
+      0,
+      treat.z,
+      player.x,
+      player.z,
+      level,
+      400,
+      2500,
+      0
+    );
 
-    if (!treat.collected && dz > 0 && dz < 2500) {
-      const perspective = 400 / dz;
-      const screenX = dx * perspective;
-      const screenY = 0;
+    if (proj.visible) {
+      const perspective = proj.perspective;
+      const screenX = proj.screenX;
+      const screenY = proj.screenY;
       const size = 30 * perspective;
       const bounce = Math.sin(frameCount * 0.1) * 10 * perspective;
 
@@ -942,15 +966,24 @@ export function renderFrame(
     }
   });
 
-  // Draw Computer Opponents with biomechanical animation poses
+  // Draw Computer Opponents with WebAssembly v1 projection & biomechanical animation poses
   opponents.forEach(opp => {
-    const dx = opp.x + relativeCurveAt(opp.z) - player.x;
-    const dz = opp.z - player.z;
+    const proj = sharedPolyglotGraphicsWasm.projectPoint(
+      opp.x,
+      opp.y + 35,
+      opp.z,
+      player.x,
+      player.z,
+      level,
+      400,
+      2500,
+      0
+    );
 
-    if (dz > 0 && dz < 2500) {
-      const perspective = 400 / dz;
-      const screenX = dx * perspective;
-      const screenY = -(opp.y * perspective) - (35 * perspective);
+    if (proj.visible) {
+      const perspective = proj.perspective;
+      const screenX = proj.screenX;
+      const screenY = proj.screenY;
 
       const size = 35 * perspective;
       const heightScale = opp.size === 'small' ? 0.75 : (opp.size === 'largest' || opp.size === 'giant') ? 1.4 : 1.1;

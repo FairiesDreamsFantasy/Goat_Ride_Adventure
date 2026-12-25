@@ -4,6 +4,8 @@
  * and environmental absorption coefficients for Cave, Forest, Mountain, and City.
  */
 
+import { sharedPolyglotSoundWasm } from '../../Assembly/Web_Assembly/General/PolyglotSoundWasm';
+
 export interface AcousticEnvironmentConfig {
   name: string;
   absorptionCoefficient: number;
@@ -58,9 +60,8 @@ export const ACOUSTIC_ENVIRONMENTS: Record<string, AcousticEnvironmentConfig> = 
  * RT60 = (0.161 * V) / (S * alpha)
  */
 export function calculateSabineRT60(volumeM3: number, surfaceAreaM2: number, absorptionAlpha: number): number {
-  const denominator = surfaceAreaM2 * Math.max(0.01, absorptionAlpha);
-  if (denominator <= 0) return 1.0;
-  return (0.161 * volumeM3) / denominator;
+  if (!Number.isFinite(surfaceAreaM2) || surfaceAreaM2 <= 0) return 1.0;
+  return sharedPolyglotSoundWasm.sabineRT60(volumeM3, surfaceAreaM2, absorptionAlpha);
 }
 
 /**

@@ -5,6 +5,14 @@
  */
 
 import { sanitizeIeee754Scalar } from '../../General';
+import {
+  sharedPolyglotGraphicsWasm,
+  type WasmProjectedPoint
+} from '../../../Web_Assembly/General/PolyglotGraphicsWasm';
+import {
+  sharedPolyglotSoundWasm,
+  type WasmLimiterStats
+} from '../../../Web_Assembly/General/PolyglotSoundWasm';
 
 export interface ManagedKinematicsInput {
   x: number;
@@ -184,5 +192,88 @@ export class CSharpManagedStateSanitizer {
       distance,
       repairedFields
     };
+  }
+}
+
+/**
+ * C# Managed / NativeAOT <-> WebAssembly v1 Compute Bridge mirroring `MathScienceKernel.cs`.
+ * Pairs watchdog frame-budget protection and object pooling with live WebAssembly
+ * graphics projection, Sabine acoustics, binaural panning, and PCM soft-clip limiting.
+ */
+export class CSharpWasmComputeBridge {
+  private readonly watchdog: CSharpWatchdogTimer;
+  private readonly pointPool: CSharpObjectPool<WasmProjectedPoint>;
+
+  constructor(frameBudgetMs: number = 33.34) {
+    this.watchdog = new CSharpWatchdogTimer(frameBudgetMs, 5);
+    this.pointPool = new CSharpObjectPool<WasmProjectedPoint>(
+      () => ({ screenX: 0, screenY: 0, perspective: 0, depthZ: 0, curveX: 0, visible: false }),
+      (p) => {
+        p.screenX = 0;
+        p.screenY = 0;
+        p.perspective = 0;
+        p.depthZ = 0;
+        p.curveX = 0;
+        p.visible = false;
+      },
+      16,
+      256
+    );
+  }
+
+  public isWasmActive(): boolean {
+    return sharedPolyglotGraphicsWasm.isActive() && sharedPolyglotSoundWasm.isActive();
+  }
+
+  public sampleFrameBudget(nowMs: number): WatchdogStatus {
+    return this.watchdog.sampleTick(nowMs);
+  }
+
+  public projectPointPooled(
+    worldX: number,
+    worldY: number,
+    worldZ: number,
+    playerX: number,
+    playerZ: number,
+    level: number,
+    fov: number,
+    maxDist: number,
+    horizonYOffset: number = 0
+  ): WasmProjectedPoint {
+    const out = this.pointPool.acquire();
+    const res = sharedPolyglotGraphicsWasm.projectPoint(
+      sanitizeIeee754Scalar(worldX, 0),
+      sanitizeIeee754Scalar(worldY, 0),
+      sanitizeIeee754Scalar(worldZ, 0),
+      sanitizeIeee754Scalar(playerX, 0),
+      sanitizeIeee754Scalar(playerZ, 0),
+      sanitizeIeee754Scalar(level, 1, 1, 400),
+      sanitizeIeee754Scalar(fov, 600, 100, 4000),
+      sanitizeIeee754Scalar(maxDist, 6000, 100, 50000),
+      sanitizeIeee754Scalar(horizonYOffset, 0)
+    );
+    out.screenX = res.screenX;
+    out.screenY = res.screenY;
+    out.perspective = res.perspective;
+    out.depthZ = res.depthZ;
+    out.curveX = res.curveX;
+    out.visible = res.visible;
+    return out;
+  }
+
+  public releaseProjectedPoint(point: WasmProjectedPoint): void {
+    this.pointPool.release(point);
+  }
+
+  public computeSabineRt60(volumeM3: number, surfaceAreaM2: number, absorptionAlpha: number): number {
+    return sharedPolyglotSoundWasm.sabineRT60(volumeM3, surfaceAreaM2, absorptionAlpha);
+  }
+
+  public computeBinauralGains(pan: number): { leftGain: number; rightGain: number; pan: number } {
+    return sharedPolyglotSoundWasm.binauralGains(pan);
+  }
+
+  public limitPcmBuffer(samples: Float32Array, drive: number = 1.0): WasmLimiterStats {
+    return sharedPolyglotSoundWasm.limitPcm(samples, drive);
   }
 }
