@@ -1,22 +1,22 @@
 import { GoatCharacteristics } from '../../System/Logic/types';
-import { SNOWY_DATA } from './Snowy/goatData';
-import { THUNDER_DATA } from './Thunder/goatData';
-import { SHADOW_DATA } from './Shadow/goatData';
-import { BELLA_DATA } from './Bella/goatData';
-import { GOLIATH_DATA } from './Goliath/goatData';
-import { FRECKLES_DATA } from './Freckles/goatData';
-import { OBSIDIAN_DATA } from './Obsidian/goatData';
-import { GINGER_DATA } from './Ginger/goatData';
-import { QUICKSILVER_DATA } from './Quicksilver/goatData';
-import { PATCHES_DATA } from './Patches/goatData';
-import { DUSTY_DATA } from './Dusty/goatData';
-import { LUNA_DATA } from './Luna/goatData';
-import { AURUM_DATA } from './Aurum/goatData';
-import { ALPINE_DATA } from './Alpine/goatData';
-import { WILLOW_DATA } from './Willow/goatData';
-import { RUBY_DATA } from './Ruby/goatData';
-import { HYPERION_DATA } from './Hyperion/goatData';
-import { AETHER_DATA } from './Aether/goatData';
+import { SNOWY_DATA } from './Snowy';
+import { THUNDER_DATA } from './Thunder';
+import { SHADOW_DATA } from './Shadow';
+import { BELLA_DATA } from './Bella';
+import { GOLIATH_DATA } from './Goliath';
+import { FRECKLES_DATA } from './Freckles';
+import { OBSIDIAN_DATA } from './Obsidian';
+import { GINGER_DATA } from './Ginger';
+import { QUICKSILVER_DATA } from './Quicksilver';
+import { PATCHES_DATA } from './Patches';
+import { DUSTY_DATA } from './Dusty';
+import { LUNA_DATA } from './Luna';
+import { AURUM_DATA } from './Aurum';
+import { ALPINE_DATA } from './Alpine';
+import { WILLOW_DATA } from './Willow';
+import { RUBY_DATA } from './Ruby';
+import { HYPERION_DATA } from './Hyperion';
+import { AETHER_DATA } from './Aether';
 
 export const ALL_GOATS: Record<string, GoatCharacteristics> = {
   white_standard: SNOWY_DATA,

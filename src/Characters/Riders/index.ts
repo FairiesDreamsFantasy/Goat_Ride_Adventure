@@ -1,7 +1,7 @@
 import { RiderCharacter } from '../../System/Logic/types';
-import { STEVEN_DATA } from './Steven/riderData';
-import { KY_DATA } from './Ky/riderData';
-import { ALEXANDER_DATA } from './Alexander/riderData';
+import { STEVEN_DATA } from './Steven';
+import { KY_DATA } from './Ky';
+import { ALEXANDER_DATA } from './Alexander';
 
 const GENERATED_RIDERS: RiderCharacter[] = [
   {

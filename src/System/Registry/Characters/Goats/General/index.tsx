@@ -7,8 +7,8 @@
  */
 
 import { ALL_GOATS, getAvailableGoats } from '../../../../../Characters/Goats';
-import { HYPERION_DATA } from '../../../../../Characters/Goats/Hyperion/goatData';
-import { AETHER_DATA } from '../../../../../Characters/Goats/Aether/goatData';
+import { HYPERION_DATA } from '../../../../../Characters/Goats/Hyperion';
+import { AETHER_DATA } from '../../../../../Characters/Goats/Aether';
 import type { GoatCharacteristics } from '../../../../Logic/types';
 
 export type GoatRegistryTier = 'standard' | 'premium';

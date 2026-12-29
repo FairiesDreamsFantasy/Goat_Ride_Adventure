@@ -1,6 +1,6 @@
 import { GoatCharacteristics } from '../System/Logic/types';
-import { renderSnowy } from './Goats/Snowy/GoatVisuals';
-import { renderThunder } from './Goats/Thunder/GoatVisuals';
+import { renderSnowy } from './Goats/Snowy';
+import { renderThunder } from './Goats/Thunder';
 
 export type GoatRenderFn = (ctx: CanvasRenderingContext2D, char: GoatCharacteristics, sizeScale: number, bobOffset: number) => void;
 

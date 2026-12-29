@@ -9,7 +9,7 @@ import {
   VisualPreferences
 } from '../Logic/types';
 import { resolveGoatVisualRenderer } from '../../Characters/GoatDispatcher';
-import { resolveGoatHexPalette } from '../../Characters/Goats/Snowy/GoatVisuals';
+import { resolveGoatHexPalette } from '../../Characters/Goats/Snowy';
 import { calculateOpponentAnimationPose, evaluateBiometricGoatGait } from '../AI/In-Game/Animations';
 import { calculateRiderDynamicLean, resolveRiderBiometricProfile } from '../AI/In-Game/Category/Rider';
 import {

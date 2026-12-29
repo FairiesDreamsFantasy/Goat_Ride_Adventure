@@ -1,1 +1,0 @@
-export const RIDER_ANIMATION_COLOR_PALETTE = { };

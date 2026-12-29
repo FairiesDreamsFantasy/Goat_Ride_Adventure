@@ -55,11 +55,9 @@ All code, logic, folder structures, audio synthesis systems, mathematical gait f
 9. **AnythingPlatformModuleController (APM) Security & Compatibility Architecture:**
    - `src/System/Security/APM/` (including `Any_Hardware/`, `Any_Machine/`, `Any_Processor/`, `Game_Consoles/`, `General/`, `Open-Source_OS/` [`Free-DOS/`, `Linux/`], and `OS/` [`MSDOS/`]) manages universal platform classification, peripheral discovery, virtual register state validation, and cryptographic machine fingerprinting with permanent anti-pruning shielding.
 
-10. **Modular Character Animation & Biometric Metadata Architecture:**
-    - `src/Characters/Goats/*/` and `src/Characters/Riders/*/` are fitted with ultra-scientific modular subsystems:
-      - `Animations/` (including `2-D/`, `3-D/`, `Polygons/`, `Pixelations/`, `Geometry/`, `Color_Palette/`, `Movements/`, and high-precision skeletal `Parts/` registries)
-      - `Description/` and `Dimensions/` biometric metadata profiles
-    - These modules resolve legacy hard-coding through hierarchical `index.tsx` and `General/` registry wiring, protected by 10000% zero-tolerance anti-pruning shields.
+10. **Finalized Flattened Character Folder & Biometric Metadata Architecture:**
+    - Every character folder under `src/Characters/Goats/<GoatName>/` (all 18 goats: 16 base + `Hyperion` & `Aether`) and `src/Characters/Riders/<RiderName>/` (`Alexander`, `Ky`, `Steven`) is retained as its own dedicated directory containing strictly its finalized `index.tsx` module and uppercase `AGENTS.md` shield.
+    - Each `index.tsx` consolidates that character's complete description, biometric dimensions, Froude `GAIT_FREQUENCIES`, `AUDIO_PARAMS`, `GOAT_ANIMATIONS` / `RIDER_ANIMATIONS`, `<UPPERNAME>_DATA`, and visual renderers (`resolveGoatHexPalette`, `renderSnowy`, `renderThunder`) so future characters can expand cleanly without nested boilerplate.
 
 11. **AI Modular Subsystems & Integrity Architecture:**
     - `src/System/AI/In-Game/` and its sub-modules:
